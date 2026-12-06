@@ -102,9 +102,12 @@ const OPEN_TOOL = {
       evidence: { type: "array", minItems: 6, maxItems: 6, items: EVIDENCE, description: "Exactly 6 evidence cards: 3 for and 3 against (for a belief, 'for' = what believers hold and why it matters; 'against' = what historians and scientists note). For a trick, 'for' = what the audience sees, 'against' = clues to the method." },
       host: { type: "string", description: "Mr. Paul, the host, opens the case in 2-3 warm, spooky-fun sentences and invites the visitor to weigh the evidence." },
       panel: { type: "array", minItems: 4, maxItems: 4, items: LINE, description: "Exactly 4 openings, one per seat, in this order: believer (believes), skeptic (doubts), historian (story), illusionist (reveal). They should disagree a little." },
-      words: { type: "array", maxItems: 4, items: WORD, description: "Up to 4 Words to Know from this case, in everyday language." }
+      words: { type: "array", maxItems: 4, items: WORD, description: "Up to 4 Words to Know from this case, in everyday language." },
+      photo: { type: "string", description: "2-5 words to search photo archives for a REAL photo of this case's subject, using proper names with capital letters where they exist, like 'Stonehenge', 'Winchester Mystery House', 'Loch Ness', 'Harry Houdini', 'Voynich manuscript', 'Ouija board', 'tarot cards'. For a creature or idea with no real photo, name the real place or object linked to it (for example 'Pacific Northwest forest' for Bigfoot)." },
+      photo_scene: { type: "string", description: "One sentence describing what a fitting photo should show, for the photo checker." },
+      ai_image: { type: "string", description: "A vivid one-or-two-sentence description for a realistic, atmospheric AI picture of this case (place, time of day, mood, key details), spooky but family friendly. No text, no real named people's faces." }
     },
-    required: ["title", "kind", "claim", "evidence", "host", "panel"]
+    required: ["title", "kind", "claim", "evidence", "host", "panel", "photo", "ai_image"]
   }
 };
 const TURN_TOOL = {
@@ -239,7 +242,8 @@ YOUR JOB NOW: open the Case File on the visitor's ${own ? "OWN MYSTERY (somethin
     evidence: cleanEvidence(out.evidence, 6),
     host: clip(out.host, 500),
     panel: cleanLines(out.panel, 4),
-    words: cleanWords(out.words, 4)
+    words: cleanWords(out.words, 4),
+    photo: clip(out.photo, 80), photo_scene: clip(out.photo_scene, 300), ai_image: clip(out.ai_image, 600)
   };
 }
 

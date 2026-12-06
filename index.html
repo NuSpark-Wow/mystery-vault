@@ -494,6 +494,16 @@ input.txt:focus,textarea.txt:focus,select.txt:focus{outline:2px solid var(--glow
 .file .ww{font-family:'Special Elite',Georgia,serif;font-size:13px;color:#6b5636;margin:2px 0 10px}
 .file .claim{font-size:15px;margin:0 0 12px}
 .file b,.file strong{color:#7a1020}
+.photoBox{margin:4px 0 14px;background:#fffaf0;border:1px solid var(--paperLine);padding:8px 8px 6px;border-radius:6px;box-shadow:0 6px 14px rgba(0,0,0,.22);transform:rotate(-1deg)}
+.photoBox.two{transform:rotate(1deg);margin:14px 0 4px}
+.photoBox .frame{position:relative;aspect-ratio:16/10;background:#1b1229;display:grid;place-items:center;overflow:hidden;border-radius:3px;color:#b8b4c8;font-size:14px;text-align:center}
+.photoBox img{width:100%;height:100%;object-fit:cover;display:block}
+.photoBox .ptag{position:absolute;left:8px;top:8px;background:rgba(11,10,18,.82);color:#7dffb0;font-size:11px;font-weight:800;padding:2px 9px;border-radius:999px}
+.photoBox .cred{font-size:11px;color:#6b5636;margin-top:5px;line-height:1.35}
+.photoBox .cred a{color:#7a1020}
+.photoBtns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.photoBtns button{background:#2a1840;color:#fff;border:0;border-radius:999px;padding:6px 12px;font-size:12.5px;font-weight:700}
+.photoBtns button:hover{background:#4b2e6e}
 .stamp{position:absolute;right:14px;top:10px;font-family:'Special Elite',Georgia,serif;font-size:15px;letter-spacing:2px;color:var(--red);border:3px solid var(--red);border-radius:6px;padding:3px 10px;transform:rotate(-8deg);opacity:.85;text-transform:uppercase;background:rgba(233,223,198,.6)}
 .stamp.green{color:#1d6b43;border-color:#1d6b43}
 .stamp.amber{color:#9a5a00;border-color:#9a5a00}
@@ -728,11 +738,13 @@ ol.steps li{margin-bottom:6px}
         <div class="stamp hidden" id="stamp"></div>
         <h3 id="fTitle">Opening the Case File…</h3>
         <div class="ww" id="fWhen"></div>
+        <div class="photoBox hidden" id="pBox"><div class="frame" id="pFrame"></div><div class="cred" id="pCred"></div><div class="photoBtns noprint" id="pBtns"></div></div>
         <p class="claim" id="fClaim"></p>
         <div class="evi">
           <div class="colFor"><h4 id="hFor">👻 Points for it</h4><div id="eFor"></div></div>
           <div class="colAg"><h4 id="hAg">🔬 Points against it</h4><div id="eAg"></div></div>
         </div>
+        <div class="photoBox two hidden" id="pBox2"><div class="frame" id="pFrame2"></div><div class="cred" id="pCred2"></div></div>
         <div class="meterBox hidden" id="meterBox"></div>
         <div class="fwords hidden" id="fWords"></div>
       </div>
@@ -891,6 +903,7 @@ async function begin(topic, own){
   $("feed").innerHTML = ""; $("caseTag").textContent = own ? "Your Mystery" : topic;
   $("fTitle").textContent = "Opening the Case File…"; $("fWhen").textContent = ""; $("fClaim").textContent = ""; $("eFor").innerHTML = ""; $("eAg").innerHTML = "";
   $("meterBox").classList.add("hidden"); $("fWords").classList.add("hidden"); $("stamp").classList.add("hidden");
+  $("pBox").classList.add("hidden"); $("pBox2").classList.add("hidden"); S.img = null;
   $("verdictBox").classList.add("hidden");
   drawSeats(); drawWho(); hideErr("caseErr");
   setBusy(true, own ? "The panel is pulling your case from the shelf…" : "Unlocking the vault and checking the records…");
@@ -898,8 +911,9 @@ async function begin(topic, own){
     const r = await post("/api/vault", { part:"open", door:S.door || "unexplained", topic, own, level:S.level, seats:seatsOut() }, 115000);
     setBusy(false);
     if (r.blocked) { addCard({ verdict:true, text:r.blocked }); return; }
-    S.file = { title:r.title, kind:r.kind, when_where:r.when_where, claim:r.claim, evidence:r.evidence || [], words:r.words || [] };
+    S.file = { title:r.title, kind:r.kind, when_where:r.when_where, claim:r.claim, evidence:r.evidence || [], words:r.words || [], photo:r.photo || "", photo_scene:r.photo_scene || "", ai_image:r.ai_image || "" };
     drawFile();
+    loadPhoto();
     $("caseTag").textContent = (r.title || topic).replace(/^case file:\s*/i, "");
     S.history.push({ who:"Case File", text:r.title + ": " + plain(r.claim) });
     const lines = [{ role:"host", stance:"host", line:r.host }].concat(r.panel || []);
@@ -969,6 +983,66 @@ function showExpert(x){
   setTimeout(() => { const i = document.querySelector("#meterBox .meter i"); if (i) i.style.left = Math.max(2, Math.min(98, x.meter)) + "%"; }, 80);
   $("verdictBox").classList.add("hidden");
   S.history.push({ who:"Experts conclude", text:plain(x.headline) + " " + plain(x.explanation) });
+}
+
+// ===================== CASE PHOTOS: real photo first, AI illustration as backup =====================
+async function loadPhoto(){
+  const F = S.file; if (!F) return;
+  $("pBox").classList.remove("hidden");
+  $("pFrame").innerHTML = `<span><span class="hg hg-sm" aria-hidden="true"></span> Pulling the photo from the archive…</span>`; $("pCred").textContent = ""; $("pBtns").innerHTML = "";
+  let list = [];
+  try {
+    const q = encodeURIComponent(F.photo || S.topic);
+    const scene = encodeURIComponent(`${plain(F.title)}. ${F.photo_scene || plain(F.claim)}`);
+    const r = await fetch(`/api/images?q=${q}&scene=${scene}`);
+    const j = r.ok ? await r.json() : {};
+    list = (j.images || []).filter(x => x && x.src);
+  } catch (e) {}
+  if (S.file !== F) return;
+  if (list.length) { S.img = { kind:"real", list, i:0 }; paintPhoto(); }
+  else makeAiImage(true);
+}
+function paintPhoto(){
+  const I = S.img; if (!I) return;
+  const F = $("pFrame"), C = $("pCred"), B = $("pBtns");
+  if (I.kind === "real") {
+    const p = I.list[I.i];
+    F.innerHTML = `<img src="${esc(p.src)}" alt="${esc(p.title)}" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='<span>This photo would not load.</span>'"><span class="ptag">📷 Real photo</span>`;
+    C.innerHTML = credit(p);
+    B.innerHTML = (I.list.length > 1 ? `<button type="button" id="nextPhoto">➡️ Next Photo (${I.i + 1} of ${I.list.length})</button>` : "") + (S.file.ai_image ? `<button type="button" id="aiImg">🎨 See a Realistic AI Image</button>` : "");
+    const k = I.list.length > 1 ? I.list[(I.i + 1) % I.list.length] : null;
+    if (k) { $("pFrame2").innerHTML = `<img src="${esc(k.src)}" alt="${esc(k.title)}" referrerpolicy="no-referrer" onerror="this.closest('.photoBox').classList.add('hidden')"><span class="ptag">📷 From the file</span>`; $("pCred2").innerHTML = credit(k); $("pBox2").classList.remove("hidden"); }
+    else $("pBox2").classList.add("hidden");
+  } else if (I.kind === "ai") {
+    F.innerHTML = `<img src="data:${esc(I.type)};base64,${I.data}" alt="AI illustration of ${esc(S.file.title)}"><span class="ptag">🎨 AI illustration</span>`;
+    C.textContent = "AI illustration (not a real photo): made by Gemini to show the scene as the story describes it.";
+    B.innerHTML = I.back ? `<button type="button" id="backReal">📷 Back to the Real Photo</button>` : "";
+  } else {
+    F.innerHTML = `<span>No picture turned up for this case.</span>`; C.textContent = ""; B.innerHTML = S.file.ai_image ? `<button type="button" id="aiImg">🎨 Try an AI Image</button>` : "";
+  }
+  const n = $("nextPhoto"); if (n) n.onclick = () => { I.i = (I.i + 1) % I.list.length; paintPhoto(); };
+  const b = $("backReal"); if (b) b.onclick = () => { S.img = I.back; paintPhoto(); };
+  const a = $("aiImg"); if (a) a.onclick = () => makeAiImage(false);
+}
+function credit(p){ return `Photo: ${esc(p.credit || "Unknown")}${p.license ? " · " + esc(p.license) : ""} · ${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.source || "source")}</a>` : esc(p.source || "")}`; }
+async function makeAiImage(auto){
+  const F = S.file; if (!F || !F.ai_image) { S.img = { kind:"none" }; paintPhoto(); return; }
+  const prev = S.img;
+  $("pFrame").innerHTML = `<span><span class="hg hg-sm" aria-hidden="true"></span> Making an AI illustration…</span>`; $("pBtns").innerHTML = "";
+  try {
+    const r = await fetch("/api/aiimage", { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ prompt: F.ai_image }) });
+    const j = await r.json().catch(() => ({}));
+    if (!j.data) throw new Error(j.error || "No picture this time.");
+    if (S.file !== F) return;
+    S.img = { kind:"ai", type:j.type, data:j.data, back: prev && prev.kind === "real" ? prev : null };
+    if (!S.img.back) $("pBox2").classList.add("hidden");
+  } catch (e) {
+    if (S.file !== F) return;
+    S.img = prev && prev.kind === "real" ? prev : { kind:"none" }; paintPhoto();
+    if (!auto) $("pCred").innerHTML = `<span style="color:#8a1426">${esc(e.message)}</span>`;
+    return;
+  }
+  paintPhoto();
 }
 
 // ===================== YOUR MOVE =====================
