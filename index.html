@@ -1,0 +1,1348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- LearnWow member pass (do not remove): gets the member pass from nusparklearnwow.com and shows the Join screen when a visitor runs out of tries -->
+<script>
+(function () {
+  if (window.__lwgate) return; window.__lwgate = 1;
+  var JOIN = "https://nusparklearnwow.com/join/", LOGIN = "https://nusparklearnwow.com/membership-login/";
+  var LW = { pass: null, vid: "" };
+  try { LW.vid = localStorage.getItem("lw_vid") || ""; if (!LW.vid) { LW.vid = (Date.now().toString(36) + Math.random().toString(36).slice(2, 12)); localStorage.setItem("lw_vid", LW.vid); } }
+  catch (e) { LW.vid = "s" + Math.random().toString(36).slice(2, 12); }
+  var okHost = /(^|\.)(nusparklearnwow|nusparkpublishing|nusparkmarketing)\.com$/;
+  var ready = new Promise(function (done) {
+    if (window.parent === window) return done();
+    var fin = false, end = function () { if (!fin) { fin = true; done(); } };
+    window.addEventListener("message", function (e) {
+      var d = e.data; if (!d || d.type !== "lw-pass") return;
+      try { if (!okHost.test(new URL(e.origin).hostname)) return; } catch (x) { return; }
+      LW.pass = d.pass || null;
+      if (d.vid && /^[a-z0-9]{6,40}$/i.test(d.vid)) LW.vid = "w" + d.vid;
+      end();
+    });
+    try { window.parent.postMessage({ type: "lw-pass-request" }, "*"); } catch (x) {}
+    setTimeout(end, 1500);
+  });
+
+  var lastAct = 0;
+  ["pointerdown", "keydown", "touchstart"].forEach(function (ev) { window.addEventListener(ev, function (e) { if (e.isTrusted) lastAct = Date.now(); }, true); });
+
+  var shown = false;
+  function show(j) {
+    if (shown) return; shown = true;
+    var reason = j && j.lwgate;
+    var title = reason === "budget" ? "You've reached this month's limit" : reason === "preview" ? "This is a members feature" : "You've used your tries";
+    var text = reason === "budget"
+      ? "Your membership has hit its monthly usage limit. It resets at the start of next month. Questions? Contact us at nusparklearnwow.com/support."
+      : "Join LearnWow to unlock all 50+ experiences. 7-day trial, then $29.99/month. Cancel anytime.";
+    var box = document.createElement("div");
+    box.setAttribute("style", "position:fixed;inset:0;z-index:2147483647;background:rgba(10,25,60,.72);display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif");
+    var btn = "display:inline-block;margin:6px;padding:14px 28px;border-radius:40px;font-weight:800;font-size:17px;text-decoration:none;";
+    box.innerHTML =
+      '<div style="background:#123166;color:#fff;max-width:440px;width:100%;border-radius:22px;padding:30px 26px;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,.35)">' +
+      '<div style="font-size:40px;line-height:1;color:#F2B33D">&#10022;</div>' +
+      '<div style="font-size:24px;font-weight:800;margin:10px 0 8px">' + title + '</div>' +
+      '<div style="font-size:16px;line-height:1.5;opacity:.92;margin-bottom:18px">' + text + '</div>' +
+      (reason === "budget" ? "" : '<a target="_top" href="' + JOIN + '" style="' + btn + 'background:#F2B33D;color:#123166">Join Now</a>') +
+      '<a target="_top" href="' + LOGIN + '" style="' + btn + 'background:transparent;color:#fff;border:2px solid rgba(255,255,255,.6)">Member Log In</a>' +
+      '<div><button type="button" style="margin-top:10px;background:none;border:0;color:#cfd8ef;font-size:14px;cursor:pointer;text-decoration:underline">Keep looking around</button></div>' +
+      "</div>";
+    box.querySelector("button").onclick = function () { box.remove(); shown = false; };
+    (document.body || document.documentElement).appendChild(box);
+  }
+
+  // Tries left: a small note for visitors ("3 of 8 tries left"), plus a friendly heads-up on the last one.
+  var nudged = false;
+  function tries(left, total) {
+    if (!(left >= 0)) return;
+    var el = document.getElementById("lwTries");
+    if (!el) {
+      el = document.createElement("div"); el.id = "lwTries";
+      el.setAttribute("style", "position:fixed;left:12px;bottom:12px;z-index:2147483646;background:#123166;color:#fff;border:2px solid #F2B33D;border-radius:999px;padding:7px 12px 7px 14px;font:600 13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,.3);display:flex;gap:8px;align-items:center");
+      (document.body || document.documentElement).appendChild(el);
+    }
+    el.innerHTML = '<span>&#10022; ' + left + (total ? ' of ' + total : '') + ' tr' + (left === 1 ? 'y' : 'ies') + ' left</span><a target="_top" href="' + JOIN + '" style="color:#F2B33D;font-weight:800;text-decoration:none">Join</a><button type="button" aria-label="Hide" style="background:none;border:0;color:#cfd8ef;font-size:15px;cursor:pointer;padding:0 0 0 2px">&times;</button>';
+    el.querySelector("button").onclick = function () { el.remove(); };
+    if (left === 1 && !nudged) {
+      nudged = true;
+      var n = document.createElement("div");
+      n.setAttribute("style", "position:fixed;left:12px;bottom:58px;z-index:2147483646;max-width:300px;background:#fff;color:#123166;border-radius:14px;padding:12px 14px;font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;box-shadow:0 10px 26px rgba(0,0,0,.3);border-top:4px solid #F2B33D");
+      n.innerHTML = '<b>One try left!</b><br>Members get every one of the 50+ experiences, with no limits. Start with a 7-day trial and cancel anytime.<div style="margin-top:8px"><a target="_top" href="' + JOIN + '" style="background:#F2B33D;color:#123166;font-weight:800;padding:7px 14px;border-radius:999px;text-decoration:none">See membership</a> <button type="button" style="background:none;border:0;color:#123166;text-decoration:underline;cursor:pointer;font-size:13px">Got it</button></div>';
+      n.querySelector("button").onclick = function () { n.remove(); };
+      (document.body || document.documentElement).appendChild(n);
+      setTimeout(function () { if (n.parentNode) n.remove(); }, 15000);
+    }
+  }
+
+  var of = window.fetch && window.fetch.bind(window);
+  if (!of) return;
+  window.fetch = function (input, init) {
+    var url = typeof input === "string" ? input : (input && input.url) || String(input || "");
+    var u; try { u = new URL(url, location.href); } catch (e) { return of(input, init); }
+    if (u.origin !== location.origin || u.pathname.indexOf("/api/") !== 0) return of(input, init);
+    var act = Date.now() - lastAct < 30000;
+    return ready.then(function () {
+      var o = {}; if (init) for (var k in init) o[k] = init[k];
+      var hd = new Headers(o.headers || (typeof input !== "string" && input && input.headers) || undefined);
+      if (LW.pass) hd.set("x-lw-pass", LW.pass);
+      hd.set("x-lw-vid", LW.vid);
+      if (act) hd.set("x-lw-act", "1");
+      o.headers = hd;
+      return of(input, o);
+    }).then(function (r) {
+      if (r.status === 402) r.clone().json().then(function (j) { if (j && j.lwgate) show(j); }).catch(function () {});
+      try { var tl = r.headers.get("x-lw-left"); if (tl !== null && r.status !== 402) tries(parseInt(tl, 10), parseInt(r.headers.get("x-lw-total") || "0", 10)); } catch (e) {}
+      return r;
+    });
+  };
+})();
+</script>
+<script>
+/* ===== LearnWow add-on: mic stays on until you send + Erase / Clear under each box ===== */
+(function(){
+  /* ---------- 1. MIC STAYS ON ---------- */
+  var Native = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var active = [];
+  var starter = null;
+  var isAndroid = /Android/i.test(navigator.userAgent);
+  function mkRes(t, fin, c){ var r = [{ transcript: t, confidence: c || 0.9 }]; r.isFinal = fin; r.item = function(i){ return this[i]; }; return r; }
+  function spaced(list){ for (var i = 1; i < list.length; i++) { var t = list[i][0].transcript; if (t && !/^\s/.test(t)) list[i] = mkRes(" " + t, list[i].isFinal, list[i][0].confidence); } return list; }
+  function LWRec(){
+    this._et = document.createElement("span");
+    this.lang = ""; this.continuous = false; this.interimResults = false; this.maxAlternatives = 1; this.grammars = null;
+    var ev = ["result","end","error","start","audiostart","audioend","soundstart","soundend","speechstart","speechend","nomatch"];
+    for (var i = 0; i < ev.length; i++) this["on" + ev[i]] = null;
+    this._on = false;
+  }
+  LWRec.prototype.addEventListener = function(t, f, o){ this._et.addEventListener(t, f, o); };
+  LWRec.prototype.removeEventListener = function(t, f, o){ this._et.removeEventListener(t, f, o); };
+  LWRec.prototype.dispatchEvent = function(e){ return this._et.dispatchEvent(e); };
+  LWRec.prototype._emit = function(type, props){
+    var e = new Event(type);
+    if (props) for (var k in props) { try { Object.defineProperty(e, k, { value: props[k] }); } catch(x){} }
+    var h = this["on" + type];
+    if (typeof h === "function") { try { h.call(this, e); } catch(x){ setTimeout(function(){ throw x; }); } }
+    this._et.dispatchEvent(e);
+  };
+  LWRec.prototype.start = function(){
+    if (this._on) throw new Error("Already listening");
+    this._on = true; this._stopping = false; this._muted = false; this._fatal = false;
+    this._done = []; this._cur = []; this._t0 = Date.now();
+    this._starter = (starter && Date.now() - starter.t < 1500) ? starter.el : null;
+    active.push(this);
+    try { this._seg(true); }
+    catch(e){ this._on = false; active.splice(active.indexOf(this), 1); throw e; }
+  };
+  LWRec.prototype._seg = function(first){
+    var self = this, n = new Native();
+    this._n = n;
+    n.lang = this.lang || "en-US";
+    n.continuous = !isAndroid;
+    n.interimResults = !!this.interimResults;
+    n.maxAlternatives = this.maxAlternatives || 1;
+    if (first) {
+      n.onstart = function(){ if (self._n === n) self._emit("start"); };
+      n.onaudiostart = function(){ if (self._n === n) self._emit("audiostart"); };
+    }
+    n.onresult = function(e){
+      if (self._n !== n || self._muted) return;
+      var cur = [];
+      for (var i = 0; i < e.results.length; i++) { var r = e.results[i]; cur.push(mkRes(r[0].transcript, r.isFinal, r[0].confidence)); }
+      self._cur = cur;
+      self._emit("result", { results: spaced(self._done.concat(cur)), resultIndex: self._done.length + (e.resultIndex || 0), emma: null, interpretation: null });
+    };
+    n.onerror = function(e){
+      if (self._n !== n) return;
+      var err = e.error;
+      if (err === "no-speech" || err === "aborted") return;   // quiet pause: just keep listening
+      self._fatal = true;
+      self._emit("error", { error: err, message: e.message || "" });
+    };
+    n.onend = function(){
+      if (self._n !== n) return;
+      for (var i = 0; i < self._cur.length; i++) { var r = self._cur[i]; if (r[0].transcript.trim()) self._done.push(mkRes(r[0].transcript, true, r[0].confidence)); }
+      self._cur = [];
+      if (!self._stopping && !self._fatal && !document.hidden && Date.now() - self._t0 < 300000) {
+        setTimeout(function(){
+          if (self._stopping || !self._on) return self._finish();
+          try { self._seg(false); } catch(x){ self._finish(); }
+        }, 60);
+        return;
+      }
+      self._finish();
+    };
+    n.start();
+  };
+  LWRec.prototype._finish = function(){
+    if (!this._on) return;
+    this._on = false; this._n = null;
+    var i = active.indexOf(this); if (i >= 0) active.splice(i, 1);
+    this._emit("end");
+  };
+  LWRec.prototype.stop = function(){
+    if (!this._on) return;
+    var self = this; this._stopping = true;
+    try { if (this._n) this._n.stop(); else this._finish(); } catch(e){ this._finish(); }
+    setTimeout(function(){ self._finish(); }, 2500);
+  };
+  LWRec.prototype.abort = function(){
+    if (!this._on) return;
+    var self = this; this._stopping = true; this._muted = true;
+    try { if (this._n) this._n.abort(); } catch(e){}
+    setTimeout(function(){ self._finish(); }, 800);
+  };
+  if (Native) { window.SpeechRecognition = LWRec; window.webkitSpeechRecognition = LWRec; }
+
+  function micLike(el, r){
+    if (r._starter && (r._starter === el || r._starter.contains(el) || el.contains(r._starter))) return true;
+    var s = (el.id || "") + " " + (typeof el.className === "string" ? el.className : "") + " " + (el.getAttribute("aria-label") || "") + " " + (el.textContent || "");
+    return /mic|🎤|👂|⏹|■/i.test(s);
+  }
+  // Clicking Ask / Send / Go (or any other button) turns the mic off; the mic button itself still toggles it.
+  document.addEventListener("click", function(e){
+    var b = e.target && e.target.closest && e.target.closest("button, [role=button], a, input[type=submit], input[type=button], .btn");
+    if (!b) return;
+    if (!active.length) { starter = { el: b, t: Date.now() }; return; }
+    active.slice().forEach(function(r){ if (!micLike(b, r)) r.abort(); });
+  }, true);
+  document.addEventListener("keydown", function(e){
+    if (e.key !== "Enter" || !active.length) return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || (t.tagName === "TEXTAREA" && !e.shiftKey))) active.slice().forEach(function(r){ r.abort(); });
+  }, true);
+  document.addEventListener("visibilitychange", function(){ if (document.hidden) active.slice().forEach(function(r){ r.stop(); }); });
+
+  /* ---------- 2. ERASE / CLEAR UNDER EACH BOX ---------- */
+  var FIELD = "textarea, input:not([type]), input[type=text], input[type=search], input[type=email], input[type=url], input[type=tel]";
+  var css = ".lw-eb-bar{display:flex!important;gap:8px!important;flex-wrap:wrap!important;margin:6px 0 2px!important;padding:0!important;width:auto!important;background:none!important;border:0!important;box-shadow:none!important}" +
+    ".lw-eb-bar.lw-eb-off{display:none!important}" +
+    ".lw-eb-bar.lw-eb-full{flex:0 0 100%!important;grid-column:1/-1!important;max-width:100%!important}" +
+    ".lw-eb-bar button.lw-eb{all:unset;box-sizing:border-box!important;display:inline-flex!important;align-items:center!important;gap:5px!important;min-height:30px!important;padding:4px 13px!important;border-radius:999px!important;border:1px solid rgba(128,128,128,.55)!important;background:rgba(128,128,128,.14)!important;color:inherit!important;font-family:inherit!important;font-size:13px!important;font-weight:600!important;line-height:1.2!important;cursor:pointer!important;opacity:.9!important;-webkit-tap-highlight-color:transparent!important;user-select:none!important;-webkit-user-select:none!important;width:auto!important;height:auto!important;margin:0!important;text-transform:none!important;letter-spacing:normal!important}" +
+    ".lw-eb-bar button.lw-eb:hover{opacity:1!important;background:rgba(128,128,128,.24)!important}" +
+    ".lw-eb-bar button.lw-eb:active{transform:scale(.96)!important}";
+  var bars = [];
+  function saveSel(f){ try { f._lwSel = { s: f.selectionStart, e: f.selectionEnd, v: f.value }; } catch(x){} }
+  function visible(el){ return !!(el.offsetWidth || el.offsetHeight || el.getClientRects().length); }
+  function rowBox(el){
+    var cs = getComputedStyle(el);
+    if (/grid/.test(cs.display)) return cs.gridTemplateColumns.trim().split(/\s+/).length > 1;
+    return /flex/.test(cs.display) && !/column/.test(cs.flexDirection);
+  }
+  function fire(f){
+    try { f.dispatchEvent(new Event("input", { bubbles: true })); } catch(x){}
+    try { f.dispatchEvent(new Event("change", { bubbles: true })); } catch(x){}
+  }
+  function pickTarget(bar){
+    var list = bar._targets.filter(function(f){ return f.isConnected; });
+    var best = null;
+    list.forEach(function(f){ if (f._lwTouched && (!best || f._lwTouched > best._lwTouched)) best = f; });
+    if (best) return best;
+    for (var i = list.length - 1; i >= 0; i--) if (list[i].value) return list[i];
+    return list[0];
+  }
+  function eraseWord(f){
+    if (f.readOnly || f.disabled) return;
+    var v = f.value, s, e, sel = f._lwSel;
+    if (sel && sel.v === v && sel.s != null) { s = Math.min(sel.s, v.length); e = Math.min(sel.e, v.length); }
+    else { s = e = v.length; }
+    if (s === e) {
+      var p = s, a = p, b = p;
+      while (a > 0 && !/\s/.test(v[a - 1])) a--;
+      while (b < v.length && !/\s/.test(v[b])) b++;
+      if (a === b) {                       // cursor sits in a space: take the word before it
+        b = p; while (b > 0 && /\s/.test(v[b - 1])) b--;
+        a = b; while (a > 0 && !/\s/.test(v[a - 1])) a--;
+        if (a === b) return;
+      }
+      s = a; e = b;
+    }
+    var left = v.slice(0, s), right = v.slice(e);
+    if (/\s$/.test(left) && /^\s/.test(right)) right = right.replace(/^[ \t]+/, "");
+    else if (!left.trim()) right = right.replace(/^[ \t]+/, "");
+    if (!right.trim()) left = left.replace(/[ \t]+$/, "");
+    f.value = left + right;
+    var pos = left.length;
+    try { if (document.activeElement === f) f.setSelectionRange(pos, pos); } catch(x){}
+    f._lwSel = { s: pos, e: pos, v: f.value };
+    fire(f);
+  }
+  function clearField(f){
+    if (f.readOnly || f.disabled) return;
+    f.value = ""; f._lwSel = { s: 0, e: 0, v: "" };
+    fire(f);
+  }
+  function makeBar(anchor){
+    var bar = document.createElement("div");
+    bar.className = "lw-eb-bar"; bar.setAttribute("data-lw-eb", "1"); bar._targets = [];
+    bar.innerHTML = '<button type="button" class="lw-eb" data-act="erase" aria-label="Erase the word you picked, or the last word">⌫ Erase</button><button type="button" class="lw-eb" data-act="clear" aria-label="Clear the whole box">✕ Clear</button>';
+    bar.addEventListener("mousedown", function(e){ e.preventDefault(); });
+    bar.addEventListener("click", function(e){
+      var b = e.target.closest("button.lw-eb"); if (!b) return;
+      e.preventDefault();
+      var f = pickTarget(bar); if (!f) return;
+      if (b.getAttribute("data-act") === "clear") clearField(f); else eraseWord(f);
+    });
+    anchor.parentNode.insertBefore(bar, anchor.nextSibling);
+    if (anchor.parentElement && rowBox(anchor.parentElement)) bar.classList.add("lw-eb-full");
+    bar._anchor = anchor;
+    bars.push(bar);
+    return bar;
+  }
+  var waiting = [];
+  function sideBySide(node, parent){
+    var r = node.getBoundingClientRect();
+    if (!r.height) return false;
+    for (var i = 0; i < parent.children.length; i++) {
+      var c = parent.children[i];
+      if (c === node || c.hasAttribute("data-lw-eb")) continue;
+      var cr = c.getBoundingClientRect();
+      if (!cr.width || !cr.height) continue;
+      if (Math.min(r.bottom, cr.bottom) - Math.max(r.top, cr.top) > Math.min(r.height, cr.height) * 0.5) return true;
+    }
+    return false;
+  }
+  function attach(f){
+    if (f._lwEb || f.closest("[data-lw-eb]") || f.closest("[data-no-erase]")) return;
+    if (f.type === "hidden" || !f.parentNode) return;
+    var ml = parseInt(f.getAttribute("maxlength"), 10);
+    if (ml && ml <= 4) return;                 // puzzle squares and tiny answer cells stay clean
+    f._lwEb = true;
+    ["select", "keyup", "mouseup", "touchend", "focus", "input"].forEach(function(ev){
+      f.addEventListener(ev, function(){ f._lwTouched = Date.now(); setTimeout(function(){ saveSel(f); }, 0); });
+    });
+    f.addEventListener("blur", function(){ saveSel(f); });
+    waiting.push(f);
+  }
+  function place(f){
+    var anchor = f, up = 0;
+    while (up < 3 && anchor.parentElement && anchor.parentElement !== document.body && rowBox(anchor.parentElement) && sideBySide(anchor, anchor.parentElement)) { anchor = anchor.parentElement; up++; }
+    var bar = null;
+    for (var i = 0; i < bars.length; i++) if (bars[i]._anchor === anchor && bars[i].isConnected) { bar = bars[i]; break; }
+    if (!bar) bar = makeBar(anchor);
+    bar._targets.push(f);
+  }
+  function scan(root){
+    if (!root || !root.querySelectorAll) return;
+    if (root.matches && root.matches(FIELD)) attach(root);
+    var list = root.querySelectorAll(FIELD);
+    for (var i = 0; i < list.length; i++) attach(list[i]);
+  }
+  function sync(){
+    for (var w = waiting.length - 1; w >= 0; w--) {
+      var f = waiting[w];
+      if (!f.isConnected) { waiting.splice(w, 1); continue; }
+      if (visible(f)) { waiting.splice(w, 1); if (f.offsetWidth >= 70) place(f); }
+    }
+    for (var i = bars.length - 1; i >= 0; i--) {
+      var bar = bars[i], live = bar._targets.filter(function(f){ return f.isConnected; });
+      if (!live.length || !bar.isConnected) { if (bar.parentNode) bar.parentNode.removeChild(bar); bars.splice(i, 1); continue; }
+      var show = live.some(function(f){ return visible(f) && !f.readOnly && !f.disabled; });
+      bar.classList.toggle("lw-eb-off", !show);
+    }
+  }
+  function init(){
+    var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+    scan(document.body); sync();
+    var pending = false;
+    new MutationObserver(function(muts){
+      var hit = false;
+      for (var i = 0; i < muts.length && !hit; i++) for (var j = 0; j < muts[i].addedNodes.length; j++) { var n = muts[i].addedNodes[j]; if (n.nodeType === 1 && !n.hasAttribute("data-lw-eb")) { hit = true; break; } }
+      if (!hit || pending) return;
+      pending = true;
+      requestAnimationFrame(function(){ pending = false; scan(document.body); sync(); });
+    }).observe(document.body, { childList: true, subtree: true });
+    setInterval(sync, 600);
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
+})();
+</script>
+
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Mystery Vault</title>
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Creepster&family=Special+Elite&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0b0a12; --bg2:#120f1d; --purple:#2a1840; --purple2:#3a2357; --purple3:#4b2e6e; --line:#4a3a66;
+  --ink:#ece8f4; --fog:#b8b4c8; --glow:#7dffb0; --glowDim:#3fae74; --amber:#f2a63b; --candle:#ffcf7a; --red:#b3122e; --red2:#e0405a;
+  --paper:#e9dfc6; --paperInk:#2b2117; --paperLine:#c9b991;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{background:radial-gradient(1100px 600px at 50% -12%,#2a1840 0%,var(--bg) 62%);min-height:100vh;overflow-x:hidden}
+button{font:inherit;cursor:pointer}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 70px;position:relative;z-index:2}
+h1,.spook{font-family:Creepster,Georgia,serif;font-weight:400;letter-spacing:1px}
+h2,h3,h4{font-family:'Special Elite',Georgia,serif;font-weight:400}
+b,strong{color:var(--glow)}
+.hidden{display:none!important}
+
+/* drifting fog */
+.fog{position:fixed;left:0;right:0;bottom:0;height:34vh;pointer-events:none;z-index:1;overflow:hidden;opacity:.55}
+.fog i{position:absolute;bottom:-40px;width:200%;height:100%;background:radial-gradient(ellipse at 20% 80%,rgba(184,180,200,.22),transparent 55%),radial-gradient(ellipse at 60% 90%,rgba(184,180,200,.18),transparent 50%),radial-gradient(ellipse at 90% 85%,rgba(125,255,176,.07),transparent 50%);animation:drift 38s linear infinite}
+.fog i+i{animation-duration:56s;animation-direction:reverse;opacity:.7;bottom:-70px}
+@keyframes drift{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* header */
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.brand{display:flex;align-items:center;gap:12px}
+.crest{width:54px;height:54px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--purple3),var(--bg2));border:3px solid var(--glowDim);display:grid;place-items:center;font-size:26px;box-shadow:0 0 22px rgba(125,255,176,.25)}
+.brand h1{margin:0;font-size:clamp(32px,4.4vw,50px);line-height:1;color:var(--glow);text-shadow:0 0 18px rgba(125,255,176,.45)}
+.brand .sub{color:var(--fog);font-size:14px;margin-top:4px}
+.voice{display:flex;align-items:center;gap:8px;background:var(--purple);border:1px solid var(--line);border-radius:999px;padding:6px 8px 6px 14px;font-weight:600;font-size:14px}
+.switch{width:46px;height:26px;border-radius:999px;border:0;background:#4a4458;position:relative;padding:0}
+.switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.switch.on{background:var(--glowDim)}.switch.on::after{left:23px}
+
+/* banner */
+.banner{position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:6px;border-radius:16px;overflow:hidden;margin-bottom:18px;border:2px solid var(--line);min-height:120px;background:linear-gradient(90deg,#1a1228,#2a1840,#13261d,#1a1228)}
+.banner img{width:100%;aspect-ratio:4/3;object-fit:cover;display:block}
+.banner .shade{position:absolute;inset:0;background:linear-gradient(0deg,rgba(11,10,18,.92) 0%,rgba(11,10,18,.05) 60%);pointer-events:none}
+.banner .txt{position:absolute;left:18px;bottom:12px;right:18px}
+.banner .txt b{font-family:Creepster,Georgia,serif;font-weight:400;letter-spacing:1px;font-size:clamp(22px,3vw,36px);color:#fff;display:block;line-height:1.1;text-shadow:0 0 14px rgba(125,255,176,.4)}
+.banner .txt span{color:var(--candle);font-weight:600;font-size:14px}
+@media(max-width:640px){.banner{grid-template-columns:repeat(3,1fr)}.banner img:nth-child(n+4){display:none}}
+
+/* cards / steps */
+.card{background:linear-gradient(180deg,var(--purple2),var(--purple));border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.45)}
+.step{margin-bottom:18px}
+.step h2{margin:0 0 4px;font-size:23px;color:var(--glow);display:flex;align-items:center;gap:10px}
+.step h2 i{font-style:normal;width:32px;height:32px;border-radius:50%;background:var(--amber);color:#1b1206;display:grid;place-items:center;font-family:Inter;font-weight:800;font-size:16px}
+.hint{color:var(--fog);font-size:14px;margin:0 0 12px}
+.levels{display:flex;gap:12px;flex-wrap:wrap}
+.lvl{flex:1;min-width:170px;background:var(--bg2);border:2px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);text-align:left}
+.lvl b{font-family:'Special Elite',Georgia,serif;font-weight:400;font-size:21px;display:block;color:var(--ink)}
+.lvl small{color:var(--fog)}
+.lvl.on{border-color:var(--glow);box-shadow:0 0 0 3px rgba(125,255,176,.14)}
+.doors{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:760px){.doors{grid-template-columns:repeat(2,1fr)}}
+.door{position:relative;background:linear-gradient(180deg,#1d1530,#120f1d);border:2px solid var(--line);color:var(--ink);border-radius:14px 14px 8px 8px;padding:16px 10px 12px;text-align:center;font-weight:700;overflow:hidden}
+.door::before{content:"";position:absolute;right:12px;top:50%;width:7px;height:7px;border-radius:50%;background:var(--amber);box-shadow:0 0 6px var(--amber)}
+.door span{display:block;font-size:30px;margin-bottom:4px}
+.door small{display:block;font-weight:500;color:var(--fog);font-size:12px;margin-top:2px}
+.door:hover{border-color:var(--glowDim)}
+.door.on{border-color:var(--glow);background:linear-gradient(180deg,#22432f,#13261d);box-shadow:0 0 18px rgba(125,255,176,.25)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.chip{background:var(--bg2);border:1px solid var(--line);color:var(--ink);border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}
+.chip:hover,.chip.on{border-color:var(--glow);color:var(--glow)}
+.special{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+label.lbl{display:block;font-weight:700;margin:14px 0 2px}
+.ex{color:var(--fog);font-size:13px;margin:0 0 6px}
+.field{display:flex;gap:8px;align-items:flex-start}
+.field .txt{flex:1}
+input.txt,textarea.txt,select.txt{width:100%;background:#0f0c18;border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:12px 14px;font:inherit;font-size:16px}
+input.txt:focus,textarea.txt:focus,select.txt:focus{outline:2px solid var(--glowDim);border-color:transparent}
+.mic{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid var(--line);background:var(--purple3);color:#fff;font-size:20px}
+.mic.on{background:var(--red);border-color:var(--red2);box-shadow:0 0 0 6px rgba(179,18,46,.25);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 11px rgba(179,18,46,.12)}}
+.seatsPreview{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+@media(max-width:760px){.seatsPreview{grid-template-columns:repeat(2,1fr)}}
+.pv{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:12px;text-align:center}
+.pv .av{width:58px;height:58px;margin:0 auto 6px;border-radius:50%;display:grid;place-items:center;font-size:26px;border:3px solid var(--glowDim);background:radial-gradient(circle at 35% 30%,var(--purple3),var(--bg2))}
+.pv b{display:block;color:var(--ink);font-size:17px}
+.pv small{color:var(--amber);font-weight:700;display:block}
+.pv em{color:var(--fog);font-size:13px;font-style:normal}
+.btn{border:0;border-radius:999px;padding:12px 22px;font-weight:800;font-size:16px;background:var(--amber);color:#1b1206;box-shadow:0 6px 18px rgba(242,166,59,.25)}
+.btn:hover{filter:brightness(1.07)}.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);box-shadow:none}
+.btn.glow{background:var(--glowDim);color:#05130b;box-shadow:0 0 16px rgba(125,255,176,.25)}
+.btn.dark{background:var(--purple3);color:#fff;box-shadow:none;border:1px solid var(--line)}
+.btn.sm{padding:8px 14px;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.go{display:flex;justify-content:center;margin-top:8px}
+.go .btn{font-size:19px;padding:15px 34px}
+.note{color:var(--fog);font-size:13px;text-align:center;margin-top:10px}
+.or{display:flex;align-items:center;gap:10px;color:var(--fog);font-size:13px;margin:16px 0 0}
+.or::before,.or::after{content:"";flex:1;border-top:1px dashed var(--line)}
+
+/* controls */
+.ctrls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:8px;margin:0 auto 14px;width:max-content;max-width:100%}
+.ctrls button{background:var(--purple);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 14px;font-weight:700;font-size:14px}
+.ctrls button:hover{border-color:var(--glow)}
+
+/* vault room */
+.stage{display:grid;grid-template-columns:1.05fr 1fr;gap:16px}
+@media(max-width:900px){.stage{grid-template-columns:1fr}}
+.stage>*{min-width:0}
+.tableWrap{position:relative;aspect-ratio:1/0.8;width:100%;margin-bottom:44px}
+.seance{position:absolute;left:50%;top:52%;width:54%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle at 50% 45%,#3a2357 0%,#24163a 55%,#160f24 100%);border:9px solid #1b1229;box-shadow:inset 0 0 40px rgba(0,0,0,.65),0 18px 40px rgba(0,0,0,.6),0 0 40px rgba(125,255,176,.08)}
+.ball{position:absolute;left:50%;top:50%;width:40%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 35% 30%,#d9fff0 0%,#7dffb0 18%,#2c7a55 55%,#123326 100%);box-shadow:0 0 30px 6px rgba(125,255,176,.35);animation:orb 4s ease-in-out infinite}
+@keyframes orb{50%{box-shadow:0 0 44px 12px rgba(125,255,176,.5)}}
+.caseTag{position:absolute;left:50%;top:80%;transform:translateX(-50%);font-family:'Special Elite',Georgia,serif;color:var(--candle);font-size:clamp(11px,1.4vw,14px);text-align:center;width:80%;line-height:1.2}
+.candle{position:absolute;font-size:20px;animation:flick 2.4s infinite}
+@keyframes flick{0%,100%{opacity:1;filter:drop-shadow(0 0 6px #ffcf7a)}50%{opacity:.82;filter:drop-shadow(0 0 14px #ffb347)}}
+.seat{position:absolute;width:118px;text-align:center;transform:translate(-50%,-50%);transition:.25s}
+.seat .av{width:64px;height:64px;margin:0 auto 4px;border-radius:50%;display:grid;place-items:center;font-size:29px;border:3px solid var(--line);background:radial-gradient(circle at 35% 30%,var(--purple3),var(--bg2));transition:.25s}
+.seat b{display:block;font-size:15px;line-height:1.2}
+.seat small{display:block;color:var(--fog);font-size:12px;line-height:1.2}
+.seat.talk .av{border-color:var(--glow);box-shadow:0 0 0 6px rgba(125,255,176,.16),0 0 30px 10px rgba(125,255,176,.45)}
+.seat.talk b{color:var(--glow)}
+.seat.host .av{border-color:var(--amber);background:radial-gradient(circle at 35% 30%,#5a3a14,#2a1a08)}
+.seat.host.talk .av{box-shadow:0 0 0 6px rgba(242,166,59,.18),0 0 30px 10px rgba(242,166,59,.5)}
+.seat.you .av{border-color:var(--glowDim);background:radial-gradient(circle at 35% 30%,#22432f,#13261d)}
+.sH{left:50%;top:9%}.s0{left:17%;top:28%}.s1{left:83%;top:28%}.s2{left:12%;top:74%}.s3{left:88%;top:74%}.sY{left:50%;top:95%}
+@media(max-width:520px){.seat{width:90px}.seat .av{width:50px;height:50px;font-size:23px}.seat b{font-size:13px}.seat small{font-size:11px}.s2{left:14%}.s3{left:86%}}
+
+/* case file (manila folder) */
+.file{background:var(--paper);color:var(--paperInk);border-radius:6px 14px 14px 14px;position:relative;padding:20px 18px 18px;box-shadow:0 14px 34px rgba(0,0,0,.55);align-self:start;margin-top:18px;background-image:repeating-linear-gradient(0deg,transparent 0 27px,rgba(140,110,60,.12) 27px 28px)}
+.file::before{content:"CASE FILE";position:absolute;left:0;top:-26px;background:var(--paper);color:var(--paperInk);font-family:'Special Elite',Georgia,serif;font-size:13px;padding:5px 16px 4px;border-radius:8px 8px 0 0;letter-spacing:2px}
+.file h3{margin:0;font-size:24px;line-height:1.2;color:#1d140b}
+.file .ww{font-family:'Special Elite',Georgia,serif;font-size:13px;color:#6b5636;margin:2px 0 10px}
+.file .claim{font-size:15px;margin:0 0 12px}
+.file b,.file strong{color:#7a1020}
+.stamp{position:absolute;right:14px;top:10px;font-family:'Special Elite',Georgia,serif;font-size:15px;letter-spacing:2px;color:var(--red);border:3px solid var(--red);border-radius:6px;padding:3px 10px;transform:rotate(-8deg);opacity:.85;text-transform:uppercase;background:rgba(233,223,198,.6)}
+.stamp.green{color:#1d6b43;border-color:#1d6b43}
+.stamp.amber{color:#9a5a00;border-color:#9a5a00}
+.evi{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:520px){.evi{grid-template-columns:1fr}}
+.evi h4{margin:0 0 6px;font-size:16px}
+.evi .colFor h4{color:#1d6b43}.evi .colAg h4{color:#8a1426}
+.ecard{background:#fffaf0;border:1px solid var(--paperLine);border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:13.5px;box-shadow:0 2px 0 rgba(0,0,0,.06)}
+.ecard b{display:block;color:#1d140b;font-size:14px}
+.ecard.new{animation:flashP 2.4s}
+@keyframes flashP{0%{background:#d8ffe8}100%{background:#fffaf0}}
+.colFor .ecard{border-left:4px solid #2f9a63}.colAg .ecard{border-left:4px solid #c0283f}
+.meterBox{margin-top:12px;background:#fffaf0;border:2px dashed #8a6d3b;border-radius:10px;padding:12px}
+.meterBox h4{margin:0 0 4px;font-size:17px;color:#1d140b}
+.meter{height:16px;border-radius:999px;background:linear-gradient(90deg,#2f9a63,#d6a32a,#7a1020);position:relative;margin:8px 0 2px}
+.meter i{position:absolute;top:-6px;width:4px;height:28px;background:#1d140b;border-radius:2px;transform:translateX(-50%);transition:left 1.2s}
+.meterLbl{display:flex;justify-content:space-between;font-size:11px;color:#6b5636;font-weight:700}
+.vsYou{font-size:13.5px;margin-top:6px}
+.fwords{margin-top:12px;border-top:1px dashed var(--paperLine);padding-top:8px;font-size:13.5px}
+.fwords h4{margin:0 0 4px;font-size:16px}
+.fwords div{margin-bottom:4px}
+
+/* feed */
+.feed{margin-top:16px;display:flex;flex-direction:column;gap:10px;max-height:520px;overflow:auto;padding-right:4px}
+.msg{display:flex;gap:10px;align-items:flex-start;background:#17122a;border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.msg .av{width:38px;height:38px;flex-shrink:0;border-radius:50%;display:grid;place-items:center;font-size:19px;border:2px solid var(--line);background:var(--purple)}
+.msg .who{font-weight:800;font-size:14px}
+.msg .who small{color:var(--fog);font-weight:600;margin-left:6px}
+.msg .tag{display:inline-block;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;border-radius:999px;padding:1px 8px;margin-left:6px;background:#2d2244;color:var(--candle)}
+.msg .tag.believes,.msg .tag.agree,.msg .tag.concede{background:#173a28;color:#a9f5c8}
+.msg .tag.doubts,.msg .tag.pushback{background:#45121e;color:#ffb3c0}
+.msg .tag.reveal{background:#3a2a10;color:var(--candle)}
+.msg p{margin:2px 0 0}
+.msg.host{background:#24170a;border-color:#6b4a1c}
+.msg.host .av{border-color:var(--amber);background:#3a2408}
+.msg.me{background:#13261d;border-color:#2f6b4e}
+.msg.me .av{border-color:var(--glowDim);background:#173a28}
+.msg.verdict{justify-content:center;background:#100d1a;border:2px dashed var(--line);font-family:'Special Elite',Georgia,serif;font-size:19px;color:#fff;text-align:center}
+.msg.now{border-color:var(--glow);box-shadow:0 0 0 2px rgba(125,255,176,.2)}
+
+/* verdict + moves */
+.verdictBox{margin-top:14px;background:#100d1a;border:2px solid var(--line);border-radius:16px;padding:14px}
+.verdictBox h3{margin:0 0 2px;font-size:22px;color:var(--glow)}
+.vBtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.vBtns.four{grid-template-columns:repeat(4,1fr)}
+@media(max-width:640px){.vBtns,.vBtns.four{grid-template-columns:repeat(2,1fr)}}
+.vBtns button{border-radius:12px;padding:12px 8px;font-weight:800;border:2px solid var(--line);background:var(--purple2);color:var(--ink)}
+.vBtns button span{display:block;font-size:12px;font-weight:600;color:var(--fog)}
+.vBtns button:hover{border-color:var(--glow)}
+.vBtns button.on{border-color:var(--glow);box-shadow:0 0 0 3px rgba(125,255,176,.2)}
+.move{margin-top:14px}
+.move h3,.listen h3{margin:0 0 2px;font-size:21px;color:var(--glow)}
+.moveBtns,.listenBtns{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+.listenBtns{grid-template-columns:repeat(4,1fr)}
+@media(max-width:640px){.listenBtns{grid-template-columns:repeat(2,1fr)}}
+.moveBtns button,.listenBtns button{border-radius:12px;padding:11px 8px;font-weight:800;border:2px solid var(--line);background:var(--purple3);color:var(--ink)}
+.moveBtns button span,.listenBtns button span{display:block;font-size:12px;font-weight:600;color:var(--fog)}
+.moveBtns button:hover,.listenBtns button:hover{border-color:var(--glow)}
+.who4{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center;font-size:14px;color:var(--fog)}
+.who4 .chip{padding:5px 11px;font-size:13px}
+.listen{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+.closeBar{display:flex;justify-content:center;margin-top:16px}
+.busy{display:flex;align-items:center;gap:10px;justify-content:center;color:var(--glow);font-weight:700;padding:14px}
+/* moving hourglass (Learn...Wow! waiting indicator) */
+.hg{display:inline-block;width:34px;height:48px;position:relative;animation:hgflip 2.4s ease-in-out infinite;flex:none}
+.hg:before,.hg:after{content:"";position:absolute;left:0;width:34px;height:22px;border:3px solid var(--glowDim);box-sizing:border-box}
+.hg:before{top:0;border-radius:4px 4px 50% 50%/4px 4px 100% 100%;background:linear-gradient(var(--glow),var(--glow)) center bottom/100% 0 no-repeat;animation:hgdrain 2.4s linear infinite}
+.hg:after{bottom:0;border-radius:50% 50% 4px 4px/100% 100% 4px 4px;background:linear-gradient(var(--glow),var(--glow)) center bottom/100% 0 no-repeat;animation:hgfill 2.4s linear infinite}
+.hg-sm{transform:scale(.5);margin:-12px -8px;animation-name:hgflipxs}
+@keyframes hgdrain{0%{background-size:100% 70%}80%,100%{background-size:100% 0}}
+@keyframes hgfill{0%{background-size:100% 0}80%,100%{background-size:100% 70%}}
+@keyframes hgflip{0%,80%{transform:rotate(0)}100%{transform:rotate(180deg)}}
+@keyframes hgflipxs{0%,80%{transform:scale(.5) rotate(0)}100%{transform:scale(.5) rotate(180deg)}}
+.err{background:#3a0f19;border:1px solid var(--red);color:#ffd0d8;border-radius:12px;padding:10px 14px;margin-top:10px}
+
+/* vault door opening */
+.vaultDoor{position:fixed;inset:0;z-index:3000;pointer-events:none;display:flex}
+.vaultDoor div{flex:1;background:repeating-linear-gradient(90deg,#1b1229 0 22px,#221735 22px 44px);border:4px solid #3a2a55;display:grid;place-items:center;transition:transform 1.1s cubic-bezier(.7,0,.3,1)}
+.vaultDoor div:first-child{border-right:2px solid var(--glowDim);justify-items:end}
+.vaultDoor div:last-child{border-left:2px solid var(--glowDim);justify-items:start}
+.vaultDoor .wheel{font-size:70px;color:var(--amber);animation:spin 1s linear;filter:drop-shadow(0 0 12px rgba(242,166,59,.6))}
+.vaultDoor.open div:first-child{transform:translateX(-102%)}
+.vaultDoor.open div:last-child{transform:translateX(102%)}
+@keyframes spin{to{transform:rotate(270deg)}}
+
+/* reading + trick */
+.act{max-width:860px;margin:0 auto}
+.act h2{margin:0 0 4px;font-size:28px;color:var(--glow);text-align:center}
+.act .kick{color:var(--fog);text-align:center;margin:0 0 14px}
+.performer{display:flex;align-items:center;gap:12px;justify-content:center;margin:0 0 14px}
+.performer .av{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:30px;border:3px solid var(--glow);background:radial-gradient(circle at 35% 30%,var(--purple3),var(--bg2));box-shadow:0 0 22px rgba(125,255,176,.35)}
+.performer.talk .av{animation:orb 1.6s ease-in-out infinite}
+.rLines{list-style:none;margin:0;padding:0}
+.rLines li{background:#17122a;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:17px;font-family:'Special Elite',Georgia,serif;animation:fadeUp .6s}
+.rLines li .tr{display:block;font-family:Inter,sans-serif;font-size:14px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);color:var(--fog)}
+.rLines li .tr em{font-style:normal;font-weight:800;color:#05130b;background:var(--glow);border-radius:999px;padding:1px 9px;margin-right:6px;font-size:12px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.stars{display:flex;gap:6px;justify-content:center;margin:8px 0 4px}
+.stars button{background:none;border:0;font-size:34px;line-height:1;color:#4a4458;padding:2px}
+.stars button.on{color:var(--amber);text-shadow:0 0 10px rgba(242,166,59,.6)}
+.revealBox{background:#100d1a;border:2px solid var(--glowDim);border-radius:16px;padding:14px;margin-top:12px}
+.secret{background:#100d1a;border:2px dashed var(--amber);border-radius:14px;padding:12px 14px;margin:12px 0}
+.secret.locked{filter:blur(6px);user-select:none}
+ol.steps{padding-left:22px}
+ol.steps li{margin-bottom:6px}
+.tipList{padding-left:20px;color:var(--fog)}
+.patter{font-family:'Special Elite',Georgia,serif;background:#17122a;border-left:4px solid var(--glowDim);padding:10px 12px;border-radius:8px}
+.signs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-top:6px}
+@media(max-width:640px){.signs{grid-template-columns:repeat(4,1fr)}}
+.sign{background:var(--bg2);border:1px solid var(--line);border-radius:10px;padding:6px 2px;color:var(--ink);font-size:12px;font-weight:700;text-align:center}
+.sign span{display:block;font-size:20px}
+.sign.on{border-color:var(--glow);color:var(--glow)}
+
+/* report */
+.report h2{margin:0;font-size:32px;color:var(--glow);text-align:center}
+.report .kick{text-align:center;color:var(--fog);margin:4px 0 14px}
+.report p{margin:0 0 12px}
+.report h3{color:var(--amber);margin:12px 0 6px;font-size:21px}
+.words{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:640px){.words{grid-template-columns:1fr}}
+.word{background:#17122a;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:14px}
+.word b{display:block;font-size:15px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:18px 0 6px}
+.panelBox{background:#100d1a;border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:12px}
+.panelBox ol{margin:6px 0 10px;padding-left:20px;font-size:14px;color:var(--fog)}
+.fine{font-size:12px;color:var(--fog);text-align:center;margin-top:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--purple3);color:#fff;border:2px solid var(--glowDim);border-radius:999px;padding:9px 18px;font-weight:700;font-size:14px;z-index:4000;box-shadow:0 8px 20px rgba(0,0,0,.5)}
+@media print{body{background:#fff;color:#000}.fog,.noprint,header,.banner,.ctrls{display:none!important}.card{background:#fff;border:0;box-shadow:none}b,strong{color:#000}.report h2,.report h3{color:#000}.word{background:#fff;color:#000}}
+</style>
+</head>
+<body>
+<div class="fog" aria-hidden="true"><i></i><i></i></div>
+<div class="wrap" id="app">
+  <header>
+    <div class="brand">
+      <div class="crest" aria-hidden="true">🗝️</div>
+      <div><h1>The Mystery Vault</h1><div class="sub">Legends, hauntings, magic and the unexplained. Weigh the evidence. Make the call.</div></div>
+    </div>
+    <div class="voice noprint">Voices <button class="switch on" id="voiceSw" type="button" aria-label="Turn voices on or off" aria-pressed="true"></button></div>
+  </header>
+
+  <div class="banner" aria-hidden="true">
+    <img src="vault1.svg" alt="" onerror="this.style.visibility='hidden'"><img src="vault2.svg" alt="" onerror="this.style.visibility='hidden'"><img src="vault3.svg" alt="" onerror="this.style.visibility='hidden'"><img src="vault4.svg" alt="" onerror="this.style.visibility='hidden'"><img src="vault5.svg" alt="" onerror="this.style.visibility='hidden'"><img src="vault6.svg" alt="" onerror="this.style.visibility='hidden'">
+    <div class="shade"></div>
+    <div class="txt"><b>Some mysteries are solved. Some never will be.</b><span>Open a Case File, weigh the evidence, and make the call.</span></div>
+  </div>
+
+  <!-- ===== SETUP ===== -->
+  <section id="setup" class="card">
+    <div class="step">
+      <h2><i>1</i>Who's investigating?</h2>
+      <div class="levels">
+        <button class="lvl" type="button" data-level="kids"><b>👧 Kids</b><small>Ages 8 to 12. Spooky-fun, never scary.</small></button>
+        <button class="lvl on" type="button" data-level="teens"><b>🕵️ Teens &amp; Adults</b><small>The full history, science and chills.</small></button>
+      </div>
+    </div>
+    <div class="step">
+      <h2><i>2</i>Pick a door</h2>
+      <p class="hint">Each door opens a different part of the vault. Pick a door, then a case.</p>
+      <div class="doors" id="doors"></div>
+      <div class="chips" id="starters"></div>
+      <div class="special" id="special"></div>
+      <label class="lbl" for="topic">Or name any mystery</label>
+      <p class="ex">Examples: the Bermuda Triangle · the Mothman · how Houdini escaped · tarot cards · Friday the 13th</p>
+      <div class="field"><input class="txt" id="topic" type="text" maxlength="200" autocomplete="off"><button class="mic" type="button" data-for="topic" aria-label="Talk instead of typing">🎤</button></div>
+      <div class="or">or</div>
+      <label class="lbl" for="own">🕯️ Bring your own mystery</label>
+      <p class="ex">Something strange in your own life? Examples: my house makes noises at night · I keep seeing 11:11 · I dreamed something and then it happened</p>
+      <div class="field"><textarea class="txt" id="own" rows="2" maxlength="300"></textarea><button class="mic" type="button" data-for="own" aria-label="Talk instead of typing">🎤</button></div>
+    </div>
+    <div class="step">
+      <h2><i>3</i>Meet today's panel</h2>
+      <p class="hint">Mr. Paul hosts. A new panel sits down every time: same four roles, different faces and voices.</p>
+      <div class="seatsPreview" id="preview"></div>
+      <div class="row" style="justify-content:center;margin-top:10px"><button class="btn ghost sm" id="shuffleBtn" type="button">🔄 Shuffle the panel</button></div>
+    </div>
+    <div class="go"><button class="btn" id="startBtn" type="button">🗝️ Open the Vault</button></div>
+    <div class="err hidden" id="setupErr"></div>
+    <div class="note">The Mystery Vault separates what people claim from what the evidence shows. Facts are checked, but AI can make mistakes, so double-check anything important.</div>
+  </section>
+
+  <!-- ===== THE CASE ===== -->
+  <section id="case" class="hidden">
+    <div class="ctrls noprint">
+      <button type="button" class="cStop">⏹ Stop</button>
+      <button type="button" class="cPause">⏸ Pause</button>
+      <button type="button" class="cRestart">↻ Restart</button>
+      <button type="button" class="cClose">✕ Close</button>
+      <button type="button" class="cHome">⌂ Back to Start</button>
+    </div>
+    <div class="stage">
+      <div class="card">
+        <div class="tableWrap">
+          <div class="seance"><div class="ball"></div><div class="caseTag" id="caseTag">The Mystery Vault</div></div>
+          <span class="candle" style="left:31%;top:44%">🕯️</span><span class="candle" style="right:31%;top:44%">🕯️</span>
+          <div id="seats"></div>
+        </div>
+        <div class="feed" id="feed" aria-live="polite"></div>
+        <div class="busy hidden" id="busy"><span class="hg hg-sm" aria-hidden="true"></span><span id="busyTxt">Unlocking the vault…</span></div>
+        <div class="err hidden" id="caseErr"></div>
+
+        <div class="verdictBox noprint hidden" id="verdictBox">
+          <h3 id="vTitle">⚖️ Your verdict</h3>
+          <p class="ex" id="vHint">You've seen the evidence. What's your call?</p>
+          <div class="vBtns" id="vBtns"></div>
+        </div>
+
+        <div class="move noprint" id="moveBox">
+          <h3>Your move</h3>
+          <p class="ex">Examples: “Why do so many pilots report it?” · “The photo looks real to me!” · “How could a hoax fool that many people?”</p>
+          <div class="field"><textarea class="txt" id="say" rows="2" maxlength="600"></textarea><button class="mic" type="button" data-for="say" aria-label="Talk instead of typing">🎤</button></div>
+          <div class="who4" id="who4"></div>
+          <div class="moveBtns">
+            <button type="button" data-act="ask">❓ Ask the Panel<span>Questions and clarifications</span></button>
+            <button type="button" data-act="debate">🗣️ Debate Back<span>Argue with a panelist</span></button>
+          </div>
+        </div>
+        <div class="listen noprint">
+          <h3>Just Listen</h3>
+          <p class="ex">Rather sit back? Let the panel keep investigating.</p>
+          <div class="listenBtns">
+            <button type="button" data-mode="more">🔦 Keep Investigating<span>New clues and theories</span></button>
+            <button type="button" data-mode="spooky">👻 Spookier<span>The eeriest true parts</span></button>
+            <button type="button" data-mode="facts">🔬 Just the Facts<span>What's proven, what's rumor</span></button>
+            <button type="button" data-mode="trick">🎩 Show Me the Trick<span>How people get fooled</span></button>
+          </div>
+        </div>
+        <div class="closeBar noprint"><button class="btn" id="closedBtn" type="button">📁 Case Closed: See the Report</button></div>
+      </div>
+
+      <div class="file" id="file">
+        <div class="stamp hidden" id="stamp"></div>
+        <h3 id="fTitle">Opening the Case File…</h3>
+        <div class="ww" id="fWhen"></div>
+        <p class="claim" id="fClaim"></p>
+        <div class="evi">
+          <div class="colFor"><h4 id="hFor">👻 Points for it</h4><div id="eFor"></div></div>
+          <div class="colAg"><h4 id="hAg">🔬 Points against it</h4><div id="eAg"></div></div>
+        </div>
+        <div class="meterBox hidden" id="meterBox"></div>
+        <div class="fwords hidden" id="fWords"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== THE READING ===== -->
+  <section id="reading" class="hidden">
+    <div class="ctrls noprint">
+      <button type="button" class="cStop">⏹ Stop</button>
+      <button type="button" class="cPause">⏸ Pause</button>
+      <button type="button" class="cRestart">↻ Restart</button>
+      <button type="button" class="cClose">✕ Close</button>
+      <button type="button" class="cHome">⌂ Back to Start</button>
+    </div>
+    <div class="card act" id="readBox"></div>
+  </section>
+
+  <!-- ===== LEARN A TRICK ===== -->
+  <section id="trick" class="hidden">
+    <div class="ctrls noprint">
+      <button type="button" class="cStop">⏹ Stop</button>
+      <button type="button" class="cPause">⏸ Pause</button>
+      <button type="button" class="cRestart">↻ Restart</button>
+      <button type="button" class="cClose">✕ Close</button>
+      <button type="button" class="cHome">⌂ Back to Start</button>
+    </div>
+    <div class="card act" id="trickBox"></div>
+  </section>
+
+  <!-- ===== CASE CLOSED ===== -->
+  <section id="closed" class="hidden">
+    <div class="ctrls noprint">
+      <button type="button" class="cStop">⏹ Stop</button>
+      <button type="button" class="cPause">⏸ Pause</button>
+      <button type="button" class="cRestart">↻ Restart</button>
+      <button type="button" class="cClose">✕ Close</button>
+      <button type="button" class="cHome">⌂ Back to Start</button>
+    </div>
+    <div class="card report" id="report"></div>
+  </section>
+</div>
+
+<script>
+// ===================== DATA =====================
+const ROLES = {
+  believer:    { name:"The Believer",    icon:"👻", blurb:"Makes the case it's real" },
+  skeptic:     { name:"The Skeptic",     icon:"🔬", blurb:"Where's the proof?" },
+  historian:   { name:"The Historian",   icon:"📜", blurb:"Where the story came from" },
+  illusionist: { name:"The Illusionist", icon:"🎩", blurb:"How the trick works" }
+};
+const ROLE_KEYS = Object.keys(ROLES);
+const HOST = { role:"host", name:"Mr. Paul", key:"paul", icon:"🕯️", title:"Your Host" };
+const POOL = {
+  women: [ {key:"sarah",name:"Sarah"}, {key:"matilda",name:"Matilda"}, {key:"laura",name:"Laura"}, {key:"jessica",name:"Jessica"} ],
+  men:   [ {key:"justin",name:"Justin"}, {key:"chris",name:"Chris"}, {key:"callum",name:"Callum"}, {key:"roger",name:"Roger"} ]
+};
+const DOORS = [
+  { id:"unexplained", icon:"🛸", name:"The Unexplained", sub:"Strange places and signals", cases:["The Bermuda Triangle","The Roswell incident of 1947","Who built Stonehenge, and why?","The Nazca Lines of Peru","The Voynich Manuscript","The Wow! Signal from space"] },
+  { id:"creatures", icon:"🦶", name:"Legendary Creatures", sub:"Monsters of legend", cases:["Bigfoot","The Loch Ness Monster","The Mothman","The Chupacabra","The Jersey Devil","The Kraken"] },
+  { id:"magic", icon:"🎩", name:"Magic & Illusion", sub:"Famous tricks and escapes", cases:["How Houdini escaped","Sawing a person in half","The Indian rope trick legend","How mind readers seem to read minds","Making the Statue of Liberty disappear","The cups and balls, the oldest trick"] },
+  { id:"astrology", icon:"♈", name:"Astrology & Horoscopes", sub:"The zodiac and the stars", cases:["Where the zodiac came from","Why horoscopes feel so accurate","Do star signs shape personality?","Mercury retrograde","Ophiuchus, the \"13th sign\"","The Chinese zodiac"] },
+  { id:"witchcraft", icon:"🧹", name:"Witchcraft & Folklore", sub:"Witch trials and superstitions", cases:["The Salem witch trials","Why black cats are called unlucky","Friday the 13th","Where the witch's broom came from","Knock on wood and other superstitions","Where Halloween came from"] },
+  { id:"ghosts", icon:"👻", name:"Ghosts & Hauntings", sub:"Haunted places and sightings", cases:["The Winchester Mystery House","The ghosts of the Tower of London","The Queen Mary ship","Alcatraz hauntings","Infrasound, the \"fear frequency\"","Ghost photos and spirit photography"] },
+  { id:"spirits", icon:"🕯️", name:"Spirits & the Other Side", sub:"Séances, Ouija and beliefs", cases:["How Ouija boards move","The Fox sisters and the first séances","Mediums and psychics","Día de los Muertos","Guardian angels around the world","Near-death experiences"] },
+  { id:"fortune", icon:"🔮", name:"Fortune Telling", sub:"Tarot, palms and prophecy", cases:["Tarot cards","Palm reading","Crystal balls","Nostradamus and his predictions","Cold reading","Fortune cookies"] }
+];
+const SIGNS = [["Aries","♈"],["Taurus","♉"],["Gemini","♊"],["Cancer","♋"],["Leo","♌"],["Virgo","♍"],["Libra","♎"],["Scorpio","♏"],["Sagittarius","♐"],["Capricorn","♑"],["Aquarius","♒"],["Pisces","♓"]];
+
+// ===================== STATE =====================
+const S = { level:"teens", door:"", topic:"", own:false, seats:[], file:null, history:[], verdict:"", expert:null, voice:true, voiceOk:true, target:"", busy:false, report:null, reportLong:false, lastSpeaker:"", mode:"setup", reading:null, readKind:"", trickData:null };
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+const md = s => esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>");
+const plain = s => String(s || "").replace(/\*\*/g, "");
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const seatOf = role => role === "host" ? HOST : (S.seats.find(s => s.role === role) || { role, name: ROLES[role] ? ROLES[role].name : role, key:"roger" });
+const iconOf = role => role === "host" ? HOST.icon : (ROLES[role] ? ROLES[role].icon : "🕯️");
+const titleOf = role => role === "host" ? HOST.title : (ROLES[role] ? ROLES[role].name : "");
+const doorObj = id => DOORS.find(d => d.id === id);
+function toast(t){ const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+
+// ===================== SETUP =====================
+function drawPanel(){
+  const people = shuffle(shuffle(POOL.women).slice(0, 2).concat(shuffle(POOL.men).slice(0, 2)));
+  const roles = shuffle(ROLE_KEYS);
+  S.seats = roles.map((r, i) => ({ role:r, name:people[i].name, key:people[i].key }));
+  S.seats.sort((a, b) => ROLE_KEYS.indexOf(a.role) - ROLE_KEYS.indexOf(b.role));
+  $("preview").innerHTML = S.seats.map(s => `<div class="pv"><div class="av">${ROLES[s.role].icon}</div><b>${esc(s.name)}</b><small>${ROLES[s.role].name}</small><em>${ROLES[s.role].blurb}</em></div>`).join("");
+}
+document.querySelectorAll(".lvl").forEach(b => b.onclick = () => { document.querySelectorAll(".lvl").forEach(x => x.classList.toggle("on", x === b)); S.level = b.dataset.level; });
+$("doors").innerHTML = DOORS.map(d => `<button class="door" type="button" data-id="${d.id}"><span>${d.icon}</span>${esc(d.name)}<small>${esc(d.sub)}</small></button>`).join("");
+$("doors").onclick = e => {
+  const b = e.target.closest(".door"); if (!b) return;
+  document.querySelectorAll(".door").forEach(x => x.classList.toggle("on", x === b));
+  S.door = b.dataset.id;
+  const d = doorObj(S.door);
+  $("starters").innerHTML = d.cases.map(t => `<button class="chip" type="button">${esc(t)}</button>`).join("");
+  const sp = { astrology:`<button class="btn glow" type="button" data-sp="stars">♈ Read My Stars <small style="font-weight:600">(then see how it fooled you)</small></button>`,
+               fortune:`<button class="btn glow" type="button" data-sp="fortune">🔮 Read My Fortune <small style="font-weight:600">(then see how it fooled you)</small></button>`,
+               magic:`<button class="btn glow" type="button" data-sp="trick">🎩 Learn a Magic Trick</button>` }[S.door] || "";
+  $("special").innerHTML = sp;
+};
+$("starters").onclick = e => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  document.querySelectorAll("#starters .chip").forEach(x => x.classList.toggle("on", x === b));
+  $("topic").value = b.textContent; $("own").value = "";
+};
+$("special").onclick = e => {
+  const b = e.target.closest("[data-sp]"); if (!b) return;
+  const k = b.dataset.sp;
+  if (k === "trick") openTrick(""); else openReading(k);
+};
+$("shuffleBtn").onclick = drawPanel;
+$("voiceSw").onclick = () => { S.voice = !S.voice; $("voiceSw").classList.toggle("on", S.voice); $("voiceSw").setAttribute("aria-pressed", S.voice); if (!S.voice) stopAudio(); toast(S.voice ? "Voices on" : "Voices off: read along instead"); };
+$("startBtn").onclick = () => {
+  const own = $("own").value.trim(), t = $("topic").value.trim();
+  if (!own && !t) { showErr("setupErr", "Pick a door and a case, name a mystery, or bring your own first."); $("topic").focus(); return; }
+  hideErr("setupErr");
+  if (own) begin(own, true); else begin(t, false);
+};
+$("topic").addEventListener("keydown", e => { if (e.key === "Enter") $("startBtn").click(); });
+$("topic").addEventListener("input", () => { if ($("topic").value) $("own").value = ""; });
+$("own").addEventListener("input", () => { if ($("own").value) $("topic").value = ""; });
+
+// ===================== MIC (stays on until you send or tap it again) =====================
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let micRec = null, micBtn = null;
+document.addEventListener("click", e => {
+  const b = e.target.closest(".mic"); if (!b) return;
+  const field = $(b.dataset.for); if (!field) return;
+  if (!SR) { field.focus(); toast("Tap the 🎤 on your keyboard to talk, or just type"); return; }
+  if (micRec && micBtn === b) { try { micRec.stop(); } catch (x) {} return; }
+  if (micRec) { try { micRec.stop(); } catch (x) {} }
+  const base = field.value.trim();
+  const rec = new SR(); rec.lang = "en-US"; rec.interimResults = true; rec.continuous = true;
+  rec.onresult = ev => { let t = ""; for (let i = 0; i < ev.results.length; i++) t += ev.results[i][0].transcript; field.value = ((base ? base + " " : "") + t.trim()).slice(0, +field.getAttribute("maxlength") || 600); field.dispatchEvent(new Event("input", { bubbles:true })); };
+  rec.onerror = ev => { if (ev.error === "not-allowed" || ev.error === "service-not-allowed") toast("The mic is blocked. Allow it in your browser, or type instead."); };
+  rec.onend = () => { b.classList.remove("on"); b.textContent = "🎤"; if (micRec === rec) { micRec = null; micBtn = null; } };
+  try { rec.start(); micRec = rec; micBtn = b; b.classList.add("on"); b.textContent = "⏹"; } catch (x) { toast("The mic couldn't start. You can type instead."); }
+});
+
+// ===================== OPEN A CASE =====================
+function vaultDoor(){
+  const v = document.createElement("div"); v.className = "vaultDoor";
+  v.innerHTML = `<div><span class="wheel">☸</span></div><div></div>`;
+  document.body.appendChild(v);
+  setTimeout(() => v.classList.add("open"), 650);
+  setTimeout(() => v.remove(), 1900);
+}
+async function begin(topic, own){
+  stopAll();
+  S.mode = "case"; S.topic = topic; S.own = own; S.file = null; S.history = []; S.verdict = ""; S.expert = null; S.report = null; S.target = ""; S.lastSpeaker = "";
+  vaultDoor();
+  show("case");
+  $("feed").innerHTML = ""; $("caseTag").textContent = own ? "Your Mystery" : topic;
+  $("fTitle").textContent = "Opening the Case File…"; $("fWhen").textContent = ""; $("fClaim").textContent = ""; $("eFor").innerHTML = ""; $("eAg").innerHTML = "";
+  $("meterBox").classList.add("hidden"); $("fWords").classList.add("hidden"); $("stamp").classList.add("hidden");
+  $("verdictBox").classList.add("hidden");
+  drawSeats(); drawWho(); hideErr("caseErr");
+  setBusy(true, own ? "The panel is pulling your case from the shelf…" : "Unlocking the vault and checking the records…");
+  try {
+    const r = await post("/api/vault", { part:"open", door:S.door || "unexplained", topic, own, level:S.level, seats:seatsOut() }, 115000);
+    setBusy(false);
+    if (r.blocked) { addCard({ verdict:true, text:r.blocked }); return; }
+    S.file = { title:r.title, kind:r.kind, when_where:r.when_where, claim:r.claim, evidence:r.evidence || [], words:r.words || [] };
+    drawFile();
+    $("caseTag").textContent = (r.title || topic).replace(/^case file:\s*/i, "");
+    S.history.push({ who:"Case File", text:r.title + ": " + plain(r.claim) });
+    const lines = [{ role:"host", stance:"host", line:r.host }].concat(r.panel || []);
+    say(lines.filter(l => l.line), () => showVerdict());
+  } catch (e) { setBusy(false); showErr("caseErr", errText(e) + " Use Restart to try again."); }
+}
+const seatsOut = () => S.seats.map(s => ({ role:s.role, name:s.name }));
+
+function drawSeats(){
+  $("seats").innerHTML = `<div class="seat sH host" data-role="host"><div class="av">${HOST.icon}</div><b>${HOST.name}</b><small>${HOST.title}</small></div>`
+    + S.seats.map((s, i) => `<div class="seat s${i}" data-role="${s.role}"><div class="av">${ROLES[s.role].icon}</div><b>${esc(s.name)}</b><small>${ROLES[s.role].name}</small></div>`).join("")
+    + `<div class="seat sY you"><div class="av">🙂</div><b>You</b><small>The investigator</small></div>`;
+}
+function drawWho(){
+  $("who4").innerHTML = `Debate back at: ` + S.seats.map(s => `<button class="chip${S.target === s.role ? " on" : ""}" type="button" data-role="${s.role}">${ROLES[s.role].icon} ${esc(s.name)}</button>`).join("");
+}
+$("who4").onclick = e => { const b = e.target.closest(".chip"); if (!b) return; S.target = S.target === b.dataset.role ? "" : b.dataset.role; drawWho(); };
+
+function drawFile(newTitle){
+  const f = S.file; if (!f) return;
+  $("fTitle").textContent = f.title || "Case File";
+  $("fWhen").textContent = f.when_where || "";
+  $("fClaim").innerHTML = md(f.claim);
+  const heads = f.kind === "belief" ? ["🙏 What believers hold", "📚 What historians and scientists note"] : f.kind === "trick" ? ["✨ What the audience sees", "🔍 Clues to the method"] : ["👻 Points for it", "🔬 Points against it"];
+  $("hFor").textContent = heads[0]; $("hAg").textContent = heads[1];
+  const card = e => `<div class="ecard${newTitle && e.title === newTitle ? " new" : ""}"><b>${esc(e.title)}</b>${md(e.detail)}</div>`;
+  $("eFor").innerHTML = f.evidence.filter(e => e.side !== "against").map(card).join("");
+  $("eAg").innerHTML = f.evidence.filter(e => e.side === "against").map(card).join("");
+  if (f.words && f.words.length) { $("fWords").innerHTML = `<h4>📖 Words to Know</h4>` + f.words.map(w => `<div><b>${esc(w.term)}:</b> ${esc(w.plain)}</div>`).join(""); $("fWords").classList.remove("hidden"); }
+}
+const VERDICTS = {
+  mystery: { title:"⚖️ Your verdict", hint:"You've seen the evidence. What's your call?", btns:[["real","👻 It's Real","Something's going on"],["hoax","🎭 Hoax or Explained","There's a normal answer"],["unexplained","❓ Still Unexplained","Nobody knows yet"]] },
+  belief:  { title:"🙏 Where do you stand?", hint:"This one is a matter of faith and culture, so there's no wrong answer. The panel will share what history and science can (and can't) say.", btns:[["I believe in it","🙏 I Believe","It means something to me"],["I'm not sure","🤔 I'm Not Sure","I see both sides"],["I don't believe in it","🔬 I Don't Believe","I need evidence"]] },
+  trick:   { title:"🎩 How's it done?", hint:"Think you know the secret? Make your call, then the panel reveals it.", btns:[["It looks like real magic","✨ Real Magic?","I can't explain it"],["I think I know the secret","🔍 I Know the Secret","It's a clever method"],["I have no idea how it works","❓ No Idea","Fool me once…"]] }
+};
+function showVerdict(){
+  if (!S.file || S.expert) return;
+  const v = VERDICTS[S.file.kind] || VERDICTS.mystery;
+  $("vTitle").textContent = v.title; $("vHint").textContent = v.hint;
+  $("vBtns").innerHTML = v.btns.map(b => `<button type="button" data-v="${esc(b[0])}">${b[1]}<span>${b[2]}</span></button>`).join("");
+  $("verdictBox").classList.remove("hidden");
+}
+$("vBtns").onclick = e => { const b = e.target.closest("button[data-v]"); if (!b || S.busy) return; document.querySelectorAll("#vBtns button").forEach(x => x.classList.toggle("on", x === b)); giveVerdict(b.dataset.v, b.firstChild.textContent.trim()); };
+async function giveVerdict(v, label){
+  if (!S.file) return;
+  stopAudio(true); hideErr("caseErr");
+  S.verdict = label;
+  addCard({ me:true, tag:"Verdict", text:label });
+  S.history.push({ who:"Visitor (verdict)", text:label });
+  setBusy(true, "The panel is reacting to your verdict…");
+  try {
+    const r = await post("/api/vault", { part:"turn", action:"verdict", text:v, door:S.door, topic:S.topic, level:S.level, seats:seatsOut(), file:S.file, history:S.history }, 70000);
+    setBusy(false);
+    const host = (r.replies || []).filter(l => l.role === "host"), rest = (r.replies || []).filter(l => l.role !== "host");
+    say(rest, () => { if (r.expert) showExpert(r.expert); say(host); });
+  } catch (e) { setBusy(false); showErr("caseErr", errText(e)); }
+}
+function showExpert(x){
+  S.expert = x;
+  const stamps = { real:["Real","green"], hoax:["Hoax",""], explained:["Explained","green"], unexplained:["Unsolved","amber"], belief:["Belief","amber"], trick:["Trick Revealed","green"] };
+  const st = stamps[x.call] || ["Unsolved","amber"];
+  const s = $("stamp"); s.textContent = st[0]; s.className = "stamp " + st[1];
+  $("meterBox").innerHTML = `<h4>🧪 What the experts conclude</h4><div style="font-weight:700">${md(x.headline)}</div><div style="font-size:14px;margin-top:4px">${md(x.explanation)}</div>
+    <div style="margin-top:10px;font-weight:700;font-size:14px">Mystery Meter: how much is still unexplained</div><div class="meter"><i style="left:0%"></i></div><div class="meterLbl"><span>Fully explained</span><span>Total mystery</span></div>
+    <div class="vsYou">Your verdict: <b>${esc(S.verdict)}</b></div>`;
+  $("meterBox").classList.remove("hidden");
+  setTimeout(() => { const i = document.querySelector("#meterBox .meter i"); if (i) i.style.left = Math.max(2, Math.min(98, x.meter)) + "%"; }, 80);
+  $("verdictBox").classList.add("hidden");
+  S.history.push({ who:"Experts conclude", text:plain(x.headline) + " " + plain(x.explanation) });
+}
+
+// ===================== YOUR MOVE =====================
+document.querySelectorAll(".moveBtns button").forEach(b => b.onclick = () => move(b.dataset.act));
+async function move(act){
+  if (S.busy) return;
+  if (!S.file) { toast("Wait for the Case File to open first"); return; }
+  const text = $("say").value.trim();
+  if (!text) { toast("Type or say your question first"); $("say").focus(); return; }
+  const target = act === "debate" ? (S.target || (ROLES[S.lastSpeaker] ? S.lastSpeaker : "")) : "";
+  hideErr("caseErr"); stopAudio(true);
+  const label = act === "ask" ? "Question" : "Debate Back" + (target ? " → " + seatOf(target).name : "");
+  addCard({ me:true, tag:label, text });
+  S.history.push({ who:"Visitor (" + label + ")", text });
+  $("say").value = "";
+  setBusy(true, "The panel is huddling over the file…");
+  try {
+    const r = await post("/api/vault", { part:"turn", action:act, text, target, door:S.door, topic:S.topic, level:S.level, seats:seatsOut(), file:S.file, history:S.history }, 70000);
+    setBusy(false);
+    say(r.replies || []);
+  } catch (e) { setBusy(false); showErr("caseErr", errText(e)); }
+}
+document.querySelectorAll(".listenBtns button").forEach(b => b.onclick = () => listen(b.dataset.mode));
+async function listen(mode){
+  if (S.busy) return;
+  if (!S.file) { toast("Wait for the Case File to open first"); return; }
+  hideErr("caseErr"); stopAudio(true);
+  const label = { more:"🔦 Keep investigating!", spooky:"👻 Make it spookier…", facts:"🔬 Just the facts, please.", trick:"🎩 Show me the trick!" }[mode];
+  addCard({ verdict:true, text:label });
+  S.history.push({ who:"Visitor (just listening)", text:label });
+  setBusy(true, { more:"The panel is digging through the files…", spooky:"Someone's dimming the candles…", facts:"The Skeptic is sorting fact from rumor…", trick:"The Illusionist is rolling up a sleeve…" }[mode]);
+  try {
+    const r = await post("/api/vault", { part:"listen", mode, door:S.door, topic:S.topic, level:S.level, seats:seatsOut(), file:S.file, history:S.history }, 90000);
+    setBusy(false);
+    say(r.replies || [], () => {
+      if (r.clue && S.file) { S.file.evidence.push(r.clue); drawFile(r.clue.title); toast("🗂️ New clue added to the Case File"); S.history.push({ who:"New clue", text:r.clue.title + ": " + r.clue.detail }); }
+      showVerdict();
+    });
+  } catch (e) { setBusy(false); showErr("caseErr", errText(e)); }
+}
+
+// ===================== THE READING =====================
+async function openReading(kind, keepName){
+  stopAll(); S.mode = "reading"; S.readKind = kind; S.reading = null;
+  if (!S.seats.length) drawPanel();
+  show("reading");
+  const ill = seatOf("illusionist");
+  $("readBox").innerHTML = `
+    <h2>${kind === "stars" ? "♈ Read My Stars" : "🔮 Read My Fortune"}</h2>
+    <p class="kick">${esc(ill.name)} the Illusionist will give you a reading. Rate how true it feels, then see how it was done.</p>
+    <div class="performer" id="performer"><div class="av">🎩</div><div><b>${esc(ill.name)}</b><div style="color:var(--fog);font-size:13px">The Illusionist</div></div></div>
+    <label class="lbl" for="rName">Your first name</label>
+    <p class="ex">Just a first name, or a nickname.</p>
+    <div class="field"><input class="txt" id="rName" type="text" maxlength="30" autocomplete="off" value="${esc(keepName || "")}"><button class="mic" type="button" data-for="rName" aria-label="Talk instead of typing">🎤</button></div>
+    ${kind === "stars" ? `<label class="lbl">Your star sign</label><p class="ex">Not sure? Pick the one for your birthday month.</p><div class="signs" id="signs">${SIGNS.map(s => `<button class="sign" type="button" data-s="${s[0]}"><span>${s[1]}</span>${s[0]}</button>`).join("")}</div>` : ""}
+    <div class="go" style="margin-top:16px"><button class="btn glow" id="rGo" type="button">${kind === "stars" ? "✨ Read My Stars" : "🔮 Look Into the Crystal Ball"}</button></div>
+    <div id="rOut"></div>`;
+  let sign = "";
+  const sg = $("signs"); if (sg) sg.onclick = e => { const b = e.target.closest(".sign"); if (!b) return; sign = b.dataset.s; sg.querySelectorAll(".sign").forEach(x => x.classList.toggle("on", x === b)); };
+  $("rGo").onclick = async () => {
+    const name = $("rName").value.trim();
+    if (!name) { toast("Type your first name first"); $("rName").focus(); return; }
+    if (kind === "stars" && !sign) { toast("Pick your star sign"); return; }
+    $("rOut").innerHTML = `<div class="busy"><span class="hg hg-sm" aria-hidden="true"></span>${kind === "stars" ? "Consulting the stars…" : "The crystal ball is clouding over…"}</div>`;
+    $("rGo").disabled = true;
+    try {
+      const r = await post("/api/vault", { part:"reading", kind, name, sign, level:S.level }, 60000);
+      S.reading = r; $("rGo").disabled = false;
+      $("rOut").innerHTML = `<h3 style="text-align:center;color:var(--amber);margin:18px 0 10px">${esc(r.title)}</h3><ul class="rLines" id="rLines"></ul><div id="rRate"></div>`;
+      const ul = $("rLines");
+      const lines = r.lines.map(l => ({ role:"illusionist", stance:"reveal", line:l.text, _quiet:true }));
+      $("performer").classList.add("talk");
+      sayReading(lines, l => { const li = document.createElement("li"); li.textContent = l.line; ul.appendChild(li); }, () => { $("performer").classList.remove("talk"); rateIt(); });
+    } catch (e) { $("rGo").disabled = false; $("rOut").innerHTML = `<div class="err">${esc(errText(e))}</div>`; }
+  };
+}
+function rateIt(){
+  $("rRate").innerHTML = `<div class="revealBox" style="text-align:center"><b style="font-size:18px">How true did that feel?</b><div class="stars" id="stars">${[1,2,3,4,5].map(n => `<button type="button" data-n="${n}" aria-label="${n} stars">★</button>`).join("")}</div><div class="ex">Tap the stars. Then see how it was done.</div></div>`;
+  $("stars").onclick = e => {
+    const b = e.target.closest("button[data-n]"); if (!b) return;
+    const n = +b.dataset.n;
+    $("stars").querySelectorAll("button").forEach(x => x.classList.toggle("on", +x.dataset.n <= n));
+    setTimeout(() => revealReading(n), 500);
+  };
+}
+function revealReading(stars){
+  const r = S.reading; if (!r) return;
+  document.querySelectorAll("#rLines li").forEach((li, i) => {
+    const l = r.lines[i]; if (!l || li.querySelector(".tr")) return;
+    const t = document.createElement("span"); t.className = "tr"; t.innerHTML = `<em>${esc(l.trick)}</em>${esc(l.why)}`; li.appendChild(t);
+  });
+  $("rRate").innerHTML = `<div class="revealBox"><h3 style="margin:0 0 6px;color:var(--glow)">🎩 The trick revealed</h3>
+    <p style="margin:0 0 8px">You gave it <b>${stars} out of 5 stars</b>. ${stars >= 3 ? "Most people do! " : ""}${md(r.reveal)}</p>
+    ${r.words && r.words.length ? `<div class="words" style="margin-top:10px">${r.words.map(w => `<div class="word"><b>${esc(w.term)}</b>${esc(w.plain)}</div>`).join("")}</div>` : ""}
+    <div class="tools"><button class="btn sm" type="button" id="rAgain">🔁 Read someone else</button><button class="btn dark sm" type="button" id="rCase">📁 Open the case on ${S.readKind === "stars" ? "astrology" : "fortune telling"}</button><button class="btn ghost sm" type="button" id="rHome">⌂ Back to Start</button></div></div>`;
+  say([{ role:"illusionist", stance:"reveal", line:"Here's the secret: every line I said would fit almost anyone. " + plain(r.reveal).split(". ").slice(0, 2).join(". ") }]);
+  $("rAgain").onclick = () => openReading(S.readKind);
+  $("rCase").onclick = () => { S.door = S.readKind === "stars" ? "astrology" : "fortune"; begin(S.readKind === "stars" ? "Why horoscopes feel so accurate" : "Cold reading", false); };
+  $("rHome").onclick = goHome;
+}
+// Reads the lines one at a time (voiced when voices are on), showing each as it's spoken.
+async function sayReading(lines, onLine, done){
+  const my = ++gen; running = true;
+  for (let i = 0; i < lines.length && my === gen; i++) {
+    if (paused) { await new Promise(r => { const t = setInterval(() => { if (!paused || my !== gen) { clearInterval(t); r(); } }, 150); }); if (my !== gen) break; }
+    const ln = lines[i];
+    if (lines[i + 1] && S.voice && S.voiceOk) fetchVoice(lines[i + 1]);
+    onLine(ln);
+    if (S.voice && S.voiceOk) { const a = await fetchVoice(ln); if (a && my === gen) await playB64(a, my); }
+    else await sleep(Math.min(5200, 1400 + plain(ln.line).split(/\s+/).length * 110), my);
+  }
+  if (my === gen) { running = false; done && done(); }
+  else { lines.slice(document.querySelectorAll("#rLines li").length).forEach(l => onLine(l)); done && done(); }
+}
+
+// ===================== LEARN A TRICK =====================
+async function openTrick(pick){
+  stopAll(); S.mode = "trick";
+  if (!S.seats.length) drawPanel();
+  show("trick");
+  const ill = seatOf("illusionist");
+  $("trickBox").innerHTML = `<h2>🎩 Learn a Magic Trick</h2><p class="kick">${esc(ill.name)} the Illusionist teaches you one trick you can perform today with things from around the house.</p><div class="busy"><span class="hg hg-sm" aria-hidden="true"></span>${esc(ill.name)} is shuffling the deck…</div>`;
+  try {
+    const t = await post("/api/vault", { part:"trick", level:S.level, pick }, 60000);
+    S.trickData = t; drawTrick();
+    say([{ role:"illusionist", stance:"reveal", line:`Ready for a little magic? This one's called ${t.name}. ${plain(t.effect)}` }]);
+  } catch (e) { $("trickBox").innerHTML = `<h2>🎩 Learn a Magic Trick</h2><div class="err">${esc(errText(e))}</div><div class="tools"><button class="btn" type="button" onclick="openTrick('')">Try again</button><button class="btn ghost" type="button" onclick="goHome()">⌂ Back to Start</button></div>`; }
+}
+function drawTrick(){
+  const t = S.trickData, ill = seatOf("illusionist");
+  $("trickBox").innerHTML = `
+    <h2>🎩 ${esc(t.name)}</h2>
+    <div class="performer"><div class="av">🎩</div><div><b>${esc(ill.name)}</b><div style="color:var(--fog);font-size:13px">The Illusionist</div></div></div>
+    <h3 style="color:var(--amber);margin:6px 0">✨ What your audience sees</h3><p>${md(t.effect)}</p>
+    <h3 style="color:var(--amber);margin:6px 0">🧰 What you need</h3><ul>${t.props.map(p => `<li>${esc(p)}</li>`).join("")}</ul>
+    <h3 style="color:var(--amber);margin:6px 0">🤫 The secret</h3>
+    <div class="secret locked" id="secret">${md(t.secret)}</div>
+    <div class="row" style="justify-content:center"><button class="btn glow sm" type="button" id="showSecret">🔓 Reveal the Secret and the Steps</button></div>
+    <div id="howTo" class="hidden">
+      <h3 style="color:var(--amber);margin:12px 0 6px">🪄 Step by step</h3><ol class="steps">${t.steps.map(s => `<li>${md(s)}</li>`).join("")}</ol>
+      <h3 style="color:var(--amber);margin:12px 0 6px">🗣️ What to say</h3><div class="patter">${md(t.patter)}</div>
+      <h3 style="color:var(--amber);margin:12px 0 6px">⭐ Magician's tips</h3><ul class="tipList">${t.tips.map(s => `<li>${md(s)}</li>`).join("")}</ul>
+      ${t.history ? `<h3 style="color:var(--amber);margin:12px 0 6px">📜 A little history</h3><p>${md(t.history)}</p>` : ""}
+    </div>
+    <div class="panelBox noprint"><b>Want a different trick?</b><p class="ex" style="margin-top:4px">Name one, like a disappearing coin or a mind-reading card trick, or leave it blank for a surprise.</p>
+      <div class="field"><input class="txt" id="trickPick" type="text" maxlength="120" autocomplete="off"><button class="mic" type="button" data-for="trickPick" aria-label="Talk instead of typing">🎤</button></div>
+      <div class="tools"><button class="btn sm" type="button" id="trickAgain">🎩 Teach Me Another</button><button class="btn dark sm" type="button" id="trickPrint">⬇️ Download / Print</button><button class="btn dark sm" type="button" id="trickCase">📁 Open a case on Magic &amp; Illusion</button></div></div>
+    <div class="fine">Practice in front of a mirror first. A magician never reveals the secret… except here. · nusparklearnwow.com</div>`;
+  $("showSecret").onclick = () => {
+    $("secret").classList.remove("locked"); $("howTo").classList.remove("hidden"); $("showSecret").parentElement.remove();
+    say([{ role:"illusionist", stance:"reveal", line:"Here's the secret. " + plain(t.secret) }]);
+  };
+  $("trickAgain").onclick = () => openTrick($("trickPick").value.trim());
+  $("trickPrint").onclick = () => { $("secret").classList.remove("locked"); $("howTo").classList.remove("hidden"); window.print(); };
+  $("trickCase").onclick = () => { S.door = "magic"; openDoorPick(); };
+}
+function openDoorPick(){ goHome(); const b = document.querySelector(`.door[data-id="${S.door}"]`); if (b) b.click(); toast("Pick a case behind this door"); }
+
+// ===================== TALKING (one voice at a time) =====================
+let Q = [], running = false, paused = false, audio = null, after = null, gen = 0;
+function say(lines, done){
+  lines.forEach(l => Q.push(l));
+  if (done) after = done;
+  if (!running) run();
+}
+async function run(){
+  running = true; const my = ++gen;
+  while (Q.length && my === gen) {
+    if (paused) { await new Promise(r => { const t = setInterval(() => { if (!paused || my !== gen) { clearInterval(t); r(); } }, 150); }); if (my !== gen) break; }
+    const ln = Q.shift();
+    if (Q[0] && S.voice && S.voiceOk) fetchVoice(Q[0]);
+    let card = null;
+    if (S.mode === "case") {
+      const s = seatOf(ln.role);
+      lightSeat(ln.role);
+      card = addCard({ role:ln.role, name:s.name, tag:ln.stance, text:ln.line, now:true });
+      S.history.push({ who:`${s.name} (${titleOf(ln.role)})`, text:ln.line });
+      S.lastSpeaker = ln.role;
+    }
+    if (S.voice && S.voiceOk) { const a = await fetchVoice(ln); if (a && my === gen) await playB64(a, my); }
+    else if (S.mode === "case") await sleep(Math.min(5200, 1200 + plain(ln.line).split(/\s+/).length * 90), my);
+    if (card) card.classList.remove("now");
+  }
+  if (my === gen) { running = false; lightSeat(null); const f = after; after = null; if (f) f(); }
+}
+function fetchVoice(ln){
+  if (ln._p) return ln._p;
+  const s = seatOf(ln.role);
+  ln._p = post("/api/speak", { text:ln.line, voice:s.key, role:ln.role }, 40000).then(r => r && r.audio).catch(e => { if (e && e.status === 501) { S.voiceOk = false; toast("Voices aren't set up yet, so read along"); } return null; });
+  return ln._p;
+}
+function playB64(b64, my){
+  return new Promise(res => {
+    try {
+      audio = new Audio("data:audio/mpeg;base64," + b64);
+      const end = () => { res(); };
+      audio.onended = end; audio.onerror = end;
+      const watch = setInterval(() => { if (my !== gen) { clearInterval(watch); try { audio.pause(); } catch (e) {} res(); } }, 200);
+      audio.addEventListener("ended", () => clearInterval(watch));
+      audio.play().catch(() => { clearInterval(watch); res(); });
+    } catch (e) { res(); }
+  });
+}
+function sleep(ms, my){ return new Promise(r => { const start = Date.now(); const t = setInterval(() => { if (my !== gen || (!paused && Date.now() - start >= ms)) { clearInterval(t); r(); } }, 120); }); }
+function lightSeat(role){ document.querySelectorAll(".seat").forEach(x => x.classList.toggle("talk", !!role && x.dataset.role === role)); }
+// Stop: end the talking now and show whatever was left as text.
+function stopAudio(){
+  if (audio) { try { audio.pause(); } catch (e) {} audio = null; }
+  const left = Q.splice(0);
+  const f = after; after = null;
+  gen++; running = false; paused = false; paintPause(); lightSeat(null);
+  if (S.mode === "case") left.forEach(ln => { const s = seatOf(ln.role); addCard({ role:ln.role, name:s.name, tag:ln.stance, text:ln.line }); S.history.push({ who:`${s.name} (${titleOf(ln.role)})`, text:ln.line }); });
+  document.querySelectorAll(".msg.now").forEach(m => m.classList.remove("now"));
+  const pf = $("performer"); if (pf) pf.classList.remove("talk");
+  if (f) f();
+}
+function stopAll(){ Q = []; after = null; if (audio) { try { audio.pause(); } catch (e) {} audio = null; } gen++; running = false; paused = false; paintPause(); lightSeat(null); }
+function togglePause(){
+  if (!running && !paused) { toast("Nobody's talking right now"); return; }
+  paused = !paused;
+  if (audio) { try { paused ? audio.pause() : audio.play(); } catch (e) {} }
+  paintPause();
+}
+function paintPause(){ document.querySelectorAll(".cPause").forEach(b => b.textContent = paused ? "▶ Resume" : "⏸ Pause"); }
+
+// ===================== FEED =====================
+function addCard(o){
+  const d = document.createElement("div");
+  if (o.verdict) { d.className = "msg verdict"; d.innerHTML = esc(o.text); }
+  else if (o.me) { d.className = "msg me"; d.innerHTML = `<div class="av">🙂</div><div><div class="who">You<span class="tag">${esc(o.tag || "")}</span></div><p>${esc(o.text)}</p></div>`; }
+  else {
+    const tagNames = { believes:"Believes", doubts:"Doubts it", story:"The story", reveal:"Reveals", agree:"Agrees", pushback:"Pushes back", concede:"Concedes", answer:"Answers" };
+    d.className = "msg" + (o.role === "host" ? " host" : "") + (o.now ? " now" : "");
+    d.innerHTML = `<div class="av">${iconOf(o.role)}</div><div><div class="who">${esc(o.name)}<small>${esc(titleOf(o.role))}</small>${tagNames[o.tag] ? `<span class="tag ${esc(o.tag)}">${tagNames[o.tag]}</span>` : ""}</div><p>${md(o.text)}</p></div>`;
+  }
+  const f = $("feed"); f.appendChild(d); f.scrollTop = f.scrollHeight;
+  return d;
+}
+
+// ===================== CASE CLOSED =====================
+$("closedBtn").onclick = () => caseClosed(false);
+async function caseClosed(long){
+  if (S.busy) return;
+  if (!S.file) { toast("Open a Case File first"); return; }
+  stopAudio();
+  S.reportLong = long; S.mode = "closed";
+  show("closed");
+  $("report").innerHTML = `<div class="busy"><span class="hg hg-sm" aria-hidden="true"></span>${long ? "Writing the extended case report…" : "Closing the case and writing it up…"}</div>`;
+  try {
+    const r = await post("/api/vault", { part:"closed", door:S.door, topic:S.topic, level:S.level, seats:seatsOut(), file:S.file, history:S.history, verdict:S.verdict, long }, 110000);
+    S.report = r; drawReport();
+    if (r.farewells && r.farewells.length && S.voice) say(r.farewells);
+  } catch (e) { $("report").innerHTML = `<div class="err">${esc(errText(e))}</div><div class="tools"><button class="btn" type="button" onclick="caseClosed(${long})">Try again</button><button class="btn ghost" type="button" onclick="backToCase()">Back to the Case</button></div>`; }
+}
+function drawReport(){
+  const r = S.report, x = S.expert; if (!r) return;
+  $("report").innerHTML = `
+    <h2>📁 ${esc(r.headline || "Case Closed")}</h2>
+    <div class="kick">${esc(S.file.title)} · Your panel: ${S.seats.map(s => esc(s.name) + " (" + ROLES[s.role].name + ")").join(", ")} · Host: Mr. Paul</div>
+    ${(r.summary || []).map(p => `<p>${md(p)}</p>`).join("")}
+    <h3>⚖️ Your Verdict vs. the Experts</h3>
+    <p>You said: <b>${esc(S.verdict || "No verdict yet")}</b>${x ? `<br>The experts: <b>${md(x.headline)}</b> (Mystery Meter: ${x.meter} out of 100)` : ""}</p>
+    ${r.takeaways && r.takeaways.length ? `<h3>🗝️ Key Takeaways</h3><ul>${r.takeaways.map(a => `<li>${md(a)}</li>`).join("")}</ul>` : ""}
+    ${r.think && r.think.length ? `<h3>🕵️ Think Like an Investigator</h3><ul>${r.think.map(a => `<li>${md(a)}</li>`).join("")}</ul>` : ""}
+    ${r.farewells && r.farewells.length ? `<h3>🕯️ Parting Words from the Panel</h3>${r.farewells.map(t => `<p><b>${esc(seatOf(t.role).name)}:</b> ${md(t.line)}</p>`).join("")}` : ""}
+    ${r.words && r.words.length ? `<h3>📖 Words to Know</h3><div class="words">${r.words.map(w => `<div class="word"><b>${esc(w.term)}</b>${esc(w.plain)}</div>`).join("")}</div>` : ""}
+    <div id="blendOut"></div>
+    <div class="tools noprint">
+      ${S.reportLong ? "" : `<button class="btn dark" type="button" id="dblBtn">📜 Double Length</button>`}
+      <button class="btn dark" type="button" id="copyBtn">📋 Copy Report</button>
+      <button class="btn dark" type="button" id="dlBtn">⬇️ Download / Print</button>
+      <button class="btn dark" type="button" id="gapBtn">🔍 Gain Another Perspective</button>
+    </div>
+    <div class="panelBox noprint hidden" id="gapBox">
+      <b>Gain Another Perspective</b>
+      <ol><li>Click <b>Copy for Another AI</b>.</li><li>Paste it into ChatGPT, Gemini or another AI and send it.</li><li>Copy that AI's whole reply and paste it in the box below.</li><li>Click <b>Blend Them</b> for one combined report.</li></ol>
+      <div class="row"><button class="btn sm" type="button" id="gapCopy">Copy for Another AI</button></div>
+      <label class="lbl" for="gapIn">Paste the other AI's reply here</label>
+      <textarea class="txt" id="gapIn" rows="5"></textarea>
+      <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="gapGo">Blend Them</button></div>
+    </div>
+    <div class="panelBox noprint">
+      <b>Still curious?</b>
+      <p class="ex" style="margin-top:4px">Ask a question about this case, and the panel picks it back up.</p>
+      <div class="field"><textarea class="txt" id="moreIn" rows="2" maxlength="600"></textarea><button class="mic" type="button" data-for="moreIn" aria-label="Talk instead of typing">🎤</button></div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" type="button" id="moreGo">Ask the Panel</button><button class="btn ghost sm" type="button" onclick="backToCase()">Back to the Case</button><button class="btn ghost sm" type="button" onclick="goHome()">🗝️ Open Another Case</button></div>
+    </div>
+    <div class="fine">The Mystery Vault separates what people claim from what the evidence shows. Facts are checked, but AI can make mistakes, so double-check anything important. · nusparklearnwow.com</div>`;
+  const dbl = $("dblBtn"); if (dbl) dbl.onclick = () => caseClosed(true);
+  $("copyBtn").onclick = () => copy(reportText(), "Report copied");
+  $("dlBtn").onclick = () => window.print();
+  $("gapBtn").onclick = () => $("gapBox").classList.toggle("hidden");
+  $("gapCopy").onclick = () => copy("Review, double-check, and add your own perspective on this mystery and the evidence. Point out anything you'd add or see differently, with sources where you can:\n\n" + reportText(), "Copied. Now paste it into another AI");
+  $("gapGo").onclick = blendIn;
+  $("moreGo").onclick = () => { const t = $("moreIn").value.trim(); if (!t) { toast("Type or say your question first"); return; } backToCase(); $("say").value = t; move("ask"); };
+}
+function reportText(){
+  const r = S.report || {}, x = S.expert;
+  let t = `THE MYSTERY VAULT: ${S.file ? S.file.title : S.topic}\n${r.headline || ""}\n\n`;
+  (r.summary || []).forEach(p => t += plain(p) + "\n\n");
+  t += `MY VERDICT: ${S.verdict || "none yet"}\n`;
+  if (x) t += `THE EXPERTS: ${plain(x.headline)} (Mystery Meter ${x.meter}/100)\n${plain(x.explanation)}\n`;
+  t += "\nTHE EVIDENCE\n" + ((S.file && S.file.evidence) || []).map(e => `- [${e.side === "against" ? "Against" : "For"}] ${e.title}: ${plain(e.detail)}`).join("\n") + "\n\n";
+  if (r.takeaways && r.takeaways.length) t += "KEY TAKEAWAYS\n" + r.takeaways.map(a => "- " + plain(a)).join("\n") + "\n\n";
+  if (r.words && r.words.length) t += "WORDS TO KNOW\n" + r.words.map(w => `- ${w.term}: ${w.plain}`).join("\n") + "\n\n";
+  return t + "From The Mystery Vault at nusparklearnwow.com";
+}
+async function blendIn(){
+  const other = $("gapIn").value.trim();
+  if (other.length < 40) { toast("Paste the other AI's full reply first"); return; }
+  $("blendOut").innerHTML = `<div class="busy"><span class="hg hg-sm" aria-hidden="true"></span>Blending both perspectives…</div>`;
+  try {
+    const r = await post("/api/vault", { part:"blend", topic:S.file ? S.file.title : S.topic, report:reportText(), other }, 90000);
+    $("blendOut").innerHTML = `<div class="panelBox"><h3 style="margin:0 0 8px">🔍 ${esc(r.headline || "Another Perspective, Blended In")}</h3>${(r.paragraphs || []).map(p => `<p>${md(p)}</p>`).join("")}${r.added && r.added.length ? `<b>Fresh ideas added:</b><ul>${r.added.map(a => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}</div>`;
+    $("gapBox").classList.add("hidden");
+    $("blendOut").scrollIntoView({ behavior:"smooth", block:"start" });
+  } catch (e) { $("blendOut").innerHTML = `<div class="err">${esc(errText(e))}</div>`; }
+}
+function backToCase(){ stopAudio(); S.mode = "case"; show("case"); }
+
+// ===================== CONTROLS =====================
+document.querySelectorAll(".cStop").forEach(b => b.onclick = () => { if (!running && !Q.length) { toast("Nobody's talking right now"); return; } stopAudio(); toast("Stopped"); });
+document.querySelectorAll(".cPause").forEach(b => b.onclick = togglePause);
+document.querySelectorAll(".cRestart").forEach(b => b.onclick = () => {
+  if (S.mode === "reading") return openReading(S.readKind);
+  if (S.mode === "trick") return openTrick("");
+  if (!S.topic) return;
+  if (S.file && !confirmSoft("Open this case again with a new panel?")) return;
+  drawPanel(); begin(S.topic, S.own);
+});
+document.querySelectorAll(".cClose").forEach(b => b.onclick = () => { if (S.mode === "closed") backToCase(); else goHome(); });
+document.querySelectorAll(".cHome").forEach(b => b.onclick = goHome);
+function goHome(){ stopAll(); S.mode = "setup"; show("setup"); drawPanel(); }
+let softAsked = 0;
+function confirmSoft(msg){ const now = Date.now(); if (now - softAsked < 4000) { softAsked = 0; return true; } softAsked = now; toast(msg + " Tap again to confirm."); return false; }
+
+// ===================== HELPERS =====================
+function show(id){ ["setup","case","reading","trick","closed"].forEach(s => $(s).classList.toggle("hidden", s !== id)); toTop(); }
+function setBusy(on, txt){ S.busy = on; $("busy").classList.toggle("hidden", !on); if (txt) $("busyTxt").textContent = txt; document.querySelectorAll(".moveBtns button,.listenBtns button,#closedBtn,#vBtns button").forEach(b => b.disabled = on); }
+function showErr(id, t){ const e = $(id); e.textContent = t; e.classList.remove("hidden"); }
+function hideErr(id){ $(id).classList.add("hidden"); }
+async function copy(t, msg){ try { await navigator.clipboard.writeText(t); toast(msg); } catch (e) { const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); toast(msg); } catch (x) { toast("Couldn't copy. Select the text and copy it instead"); } a.remove(); } }
+async function post(url, body, ms){
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms || 60000);
+  try {
+    const r = await fetch(url, { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(j.message || j.error || ("HTTP " + r.status)); e.status = r.status; e.body = j; throw e; }
+    return j;
+  } finally { clearTimeout(t); }
+}
+function errText(e){
+  if (e && e.status === 402) return "This is a members feature. Join or log in to keep going.";
+  if (e && e.status === 429) return "The vault needs a breather! Try again in a little while.";
+  if (e && e.name === "AbortError") return "The vault took too long to answer. Please try again.";
+  return (e && e.body && e.body.message) || "Something creaked in the vault. Please try again.";
+}
+// ===================== FIT THE WEBSITE PAGE =====================
+function toTop(){
+  window.scrollTo({ top:0, behavior:"smooth" });
+  if (window.parent !== window) try { window.parent.postMessage({ lwToolScroll:1 }, "*"); } catch (e) {}
+}
+(function(){
+  if (window.parent === window) return;
+  let last = 0;
+  const send = () => {
+    const h = Math.ceil(document.querySelector(".wrap").getBoundingClientRect().height) + 2;
+    if (Math.abs(h - last) > 4) { last = h; try { window.parent.postMessage({ lwToolHeight:h }, "*"); } catch (e) {} }
+  };
+  try { new ResizeObserver(send).observe(document.body); } catch (e) { setInterval(send, 800); }
+  window.addEventListener("load", send); send();
+})();
+
+drawPanel();
+</script>
+</body>
+</html>
