@@ -1,7 +1,7 @@
 // The Mystery Vault - free-to-use photo finder (the same finder as The Time Machine and other Learn...Wow! tools)
 // Finds real archive photos for each Case File, then has Claude check each photo really shows that place, object or scene.
 // Sources: Library of Congress (no known restrictions), Wikimedia Commons and Openverse (CC0, public domain,
-// CC BY, CC BY-SA - credit always shown). Optional: SERPER_API_KEY adds checked web photos when archives come up short.
+// CC BY, CC BY-SA - credit always shown). Optional: BRAVE_API_KEY adds checked web photos when archives come up short.
 // Add &debug=1 to the address to see what each source found.
 
 const UA = "MysteryVault/1.0 (Learn...Wow! mysteries and legends; nusparklearnwow.com)";
@@ -235,17 +235,27 @@ async function wantToSearch(want, scene) {
   return [clean(j.query), clean(j.backup)].filter(Boolean);
 }
 
-// Google Images through Serper. Stock-photo sellers, shops and social sites are skipped.
+// Photos from around the web through Brave image search. Stock-photo sellers, shops and social sites are skipped.
+// Brave image search, shaped like the old Google (Serper) results so the rest of this file works the same.
+// Needs BRAVE_API_KEY in Vercel. Brave's terms don't allow storing results, so nothing here is saved.
+async function braveImages(q, n) {
+  const key = String(process.env.BRAVE_API_KEY || "").trim(); if (!key) return [];
+  const r = await fetch("https://api.search.brave.com/res/v1/images/search?safesearch=strict&count=" + (n || 20) + "&q=" + encodeURIComponent(q), {
+    headers: { "Accept": "application/json", "X-Subscription-Token": key }, signal: AbortSignal.timeout(8000) });
+  if (!r.ok) throw new Error("brave " + r.status);
+  const d = await r.json();
+  return (d.results || []).map(x => {
+    const p = x.properties || {}, t = x.thumbnail || {};
+    let domain = ""; try { domain = new URL(x.url).hostname.replace(/^www\./, ""); } catch (e) {}
+    return { imageUrl: p.url || "", thumbnailUrl: t.src || "", title: x.title || "", link: x.url || "", domain, source: x.source || domain,
+      imageWidth: p.width || t.width || 0, imageHeight: p.height || t.height || 0 };
+  });
+}
+
 const SKIP_SITES = /(fbsbx|facebook|instagram|tiktok|twitter|x\.com|threads\.net|pinterest|pinimg|shutterstock|alamy|gettyimages|istockphoto|dreamstime|depositphotos|123rf|stock\.adobe|agefotostock|bigstock|vectorstock|freepik|ebay|amazon\.com|etsy|walmart|redbubble|teepublic|worthpoint)/i;
 async function fromWeb(q) {
-  const key = String(process.env.SERPER_API_KEY || "").trim(); if (!key) return [];
-  const ask = safe => fetch("https://google.serper.dev/images", { method: "POST", signal: AbortSignal.timeout(8000),
-    headers: { "X-API-KEY": key, "content-type": "application/json" },
-    body: JSON.stringify(safe ? { q, num: 20, gl: "us", hl: "en", safe: "active" } : { q, num: 20, gl: "us", hl: "en" }) });
-  let r = await ask(true); if (r.status === 400) r = await ask(false);
-  if (!r.ok) throw new Error("serper " + r.status);
   const out = [];
-  for (const it of (await r.json()).images || []) {
+  for (const it of await braveImages(q, 20)) {
     const title = strip(it.title);
     if (!it.imageUrl || !/^https:\/\//i.test(it.imageUrl) || /\.(svg|gif)(\?|$)/i.test(it.imageUrl)) continue;
     if (SKIP_SITES.test((it.domain || "") + " " + (it.link || "")) || /(fbsbx|cdninstagram|pinimg|tiktokcdn|twimg)/i.test(it.imageUrl)) continue;
@@ -270,7 +280,7 @@ async function findFor(q, scene, log, debug) {
     }
   }
   // fewer than two good archive photos: add the best checked photos from the web
-  if (images.length < 2 && look && process.env.SERPER_API_KEY) {
+  if (images.length < 2 && look && process.env.BRAVE_API_KEY) {
     try {
       const web = await fromWeb(q);
       if (debug) log.push({ web_search: q, found: web.length });
@@ -317,7 +327,8 @@ module.exports = async (req, res) => {
   if (!q || BAD.test(q)) return res.json({ images: [] });
   const { images: found, checked, t } = await findFor(q, scene, log, debug);
   const images = found.slice(0, 4);
-  res.setHeader("Cache-Control", debug ? "no-store" : (images.length || checked) ? "public, s-maxage=604800" : "s-maxage=3600");
+  // Web photos come from Brave, whose terms don't allow storing them, so those answers are never cached
+  res.setHeader("Cache-Control", (debug || images.some(i => i.web)) ? "no-store" : (images.length || checked) ? "public, s-maxage=604800" : "s-maxage=3600");
   return res.json(debug ? { images, checked, terms: t, log } : { images, checked });
 };
 
