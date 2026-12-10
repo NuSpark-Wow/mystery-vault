@@ -1009,7 +1009,7 @@ function paintPhoto(){
     const p = I.list[I.i];
     F.innerHTML = `<img src="${esc(p.src)}" alt="${esc(p.title)}" referrerpolicy="no-referrer" onerror="this.parentNode.innerHTML='<span>This photo would not load.</span>'"><span class="ptag">📷 Real photo</span>`;
     C.innerHTML = credit(p);
-    B.innerHTML = (I.list.length > 1 ? `<button type="button" id="nextPhoto">➡️ Next Photo (${I.i + 1} of ${I.list.length})</button>` : "") + (S.file.ai_image ? `<button type="button" id="aiImg">🎨 See a Realistic AI Image</button>` : "");
+    B.innerHTML = `<button type="button" id="morePhotos">📷 More photos below</button>` + (S.file.ai_image ? `<button type="button" id="aiImg">🎨 See a Realistic AI Image</button>` : "");
     const k = I.list.length > 1 ? I.list[(I.i + 1) % I.list.length] : null;
     if (k) { $("pFrame2").innerHTML = `<img src="${esc(k.src)}" alt="${esc(k.title)}" referrerpolicy="no-referrer" onerror="this.closest('.photoBox').classList.add('hidden')"><span class="ptag">📷 From the file</span>`; $("pCred2").innerHTML = credit(k); $("pBox2").classList.remove("hidden"); }
     else $("pBox2").classList.add("hidden");
@@ -1018,12 +1018,14 @@ function paintPhoto(){
     C.textContent = "AI illustration (not a real photo): made by Gemini to show the scene as the story describes it.";
     B.innerHTML = I.back ? `<button type="button" id="backReal">📷 Back to the Real Photo</button>` : "";
   } else {
-    F.innerHTML = `<span>No picture turned up for this case.</span>`; C.textContent = ""; B.innerHTML = S.file.ai_image ? `<button type="button" id="aiImg">🎨 Try an AI Image</button>` : "";
+    F.innerHTML = `<span>No picture turned up for this case.</span>`; C.textContent = ""; B.innerHTML = `<button type="button" id="morePhotos">📷 More photos below</button>` + (S.file.ai_image ? `<button type="button" id="aiImg">🎨 See a Realistic AI Image</button>` : "");
   }
-  const n = $("nextPhoto"); if (n) n.onclick = () => { I.i = (I.i + 1) % I.list.length; paintPhoto(); };
+  const n = $("morePhotos"); if (n) n.onclick = lwMorePhotos;
   const b = $("backReal"); if (b) b.onclick = () => { S.img = I.back; paintPhoto(); };
   const a = $("aiImg"); if (a) a.onclick = () => makeAiImage(false);
 }
+// "More photos below": asks the website page to scroll down to the See the Real Thing section (CSS ID "photos")
+function lwMorePhotos(){ try { parent.postMessage({ lwScrollPhotos: true }, "*"); } catch (e) {} }
 function credit(p){ return `Photo: ${esc(p.credit || "Unknown")}${p.license ? " · " + esc(p.license) : ""} · ${p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">${esc(p.source || "source")}</a>` : esc(p.source || "")}`; }
 async function makeAiImage(auto){
   const F = S.file; if (!F || !F.ai_image) { S.img = { kind:"none" }; paintPhoto(); return; }
